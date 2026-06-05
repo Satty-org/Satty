@@ -109,7 +109,7 @@ Modern Screenshot Annotation.
 :   Experimental feature: How many points to use for the brush smoothing algorithm. 0 disables smoothing. The default value is 0 (disabled)
 
 `--zoom-factor <ZOOM_FACTOR>`
-:   Experimental feature (0.20.1): The zoom factor to use for the image. 1.0 means no zoom. defaults to 1.1
+:   Experimental feature (0.20.1): The zoom factor to use when zooming. 1.0 means no zoom. defaults to 1.1
 
 `--pan-step-size <PAN_STEP_SIZE>`
 :   Experimental feature (0.20.1): The pan step size to use when panning with arrow keys. defaults to 50.0
