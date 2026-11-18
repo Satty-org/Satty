@@ -51,12 +51,21 @@ jobs:
         run: yum install -y gtk4-devel libadwaita-devel
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo install cargo-deadlinks
-      - run: cargo doc -p tracing --no-deps
-      - run: cargo deadlinks
       - run: cargo doc --all-features --no-deps
         env:
           RUSTDOCFLAGS: -Dwarnings
+      # internal links only, same as `make check-rustdoc-links`; excluded are a
+      # link broken upstream in tracing's blanket impls and the workspace
+      # index.html, which --no-deps doesn't create
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --offline
+            --no-progress
+            --index-files index.html
+            --exclude '/dispatcher#setting-the-default-subscriber$'
+            --exclude '/doc/index\.html$'
+            target/doc/
 
   usage:
     runs-on: ubuntu-latest

@@ -126,6 +126,17 @@ check-docs-links: build-docs
 check-docs-links-online: build-docs
 	$(LYCHEE) $(LYCHEE_ARGS) site/
 
+# Check the internal links of the rustdoc output, like the doc job in lint.yml.
+# Excluded: a relative link in the docs of tracing's blanket impls, which is
+# broken upstream, and the workspace index.html, which --no-deps doesn't create.
+RUSTDOC_LYCHEE:=lychee --offline --index-files index.html \
+	--exclude '/dispatcher\#setting-the-default-subscriber$$' \
+	--exclude '/doc/index\.html$$'
+
+check-rustdoc-links:
+	RUSTDOCFLAGS=-Dwarnings cargo doc --all-features --no-deps
+	$(RUSTDOC_LYCHEE) $(LYCHEE_ARGS) target/doc/
+
 # generate USAGE.md from the clap definition via clapdown
 update-usage:
 	cargo run -q -p satty_cli --example usage_markdown > USAGE.md
