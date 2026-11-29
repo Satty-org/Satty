@@ -10,6 +10,7 @@ body:
         💡 If you already have thoughts on how it might be implemented, feel free to include them.  
         🙌 If you could see yourself contributing, even better — but no pressure.  
         🔎 Please check if a similar open or closed issue already exists.
+        ☝️ Please open a separate issue if there is more than on eenhancement you have in mind.
   - type: textarea
     id: idea
     attributes:
