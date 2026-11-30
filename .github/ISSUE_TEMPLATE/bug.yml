@@ -8,6 +8,7 @@ body:
       value: |
         Thanks for reporting an issue!  
         🔎 Please check if a similar open or closed issue already exists.
+        ☝️ Please open a separate issue if there is more than one problem.
   - type: input
     id: version
     attributes:
