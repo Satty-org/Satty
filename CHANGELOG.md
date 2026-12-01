@@ -19,6 +19,8 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 
 ### Fixed
 
+- No longer panics when opening images at >5x zoom level. [#849]
+
 ### Contributors
 
 Thanks to everyone who contributed to this release:
@@ -206,5 +208,6 @@ Thanks to everyone who contributed to this release:
 [#827]: https://github.com/Satty-org/Satty/pull/827
 [#830]: https://github.com/Satty-org/Satty/pull/830
 [#833]: https://github.com/Satty-org/Satty/pull/833
+[#849]: https://github.com/Satty-org/Satty/pull/849
 
 <!-- --8<-- [end:changelog] -->
