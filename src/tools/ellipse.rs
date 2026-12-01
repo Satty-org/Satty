@@ -82,10 +82,13 @@ impl Drawable for Ellipse {
         let (center, radii) = (top_left + size / 2.0, size / 2.0);
         path.ellipse(center.x, center.y, radii.x, radii.y);
 
+        let paint = self
+            .style
+            .axis_paint((top_left.x, 0.0), (top_left.x + size.x, 0.0));
         if self.style.fill {
-            canvas.fill_path(&path, &self.style.into());
+            canvas.fill_path(&path, &paint);
         }
-        canvas.stroke_path(&path, &self.style.into());
+        canvas.stroke_path(&path, &paint);
 
         if self.editing && self.centered {
             draw_center_marker(canvas, center);
