@@ -120,6 +120,10 @@ The search order for configuration files is:
 <!-- --8<-- [start:styles] -->
 
 Each tool has a style: color, size, fill, round caps, corner radius and opacity.
+Line, arrow, rectangle and ellipse can be painted with a gradient instead of the color <sup>NEXTRELEASE</sup>: `gradient` is a list of 2 to 8 stops, running from the start to the end of lines and arrows and from left to right over the others.
+A stop is a color, or a table with `color` and `position` from 0 to 1; stops without a position are spread evenly.
+The gradient belongs to the color, so a tool with its own color needs its own gradient, and an empty list switches a shared gradient off for a tool.
+In the toolbar the gradient button next to the colors selects it and opens the gradient editor, clicking it again closes the editor; choosing a color switches the gradient off again. In the editor click the bar to add a stop, drag a stop to move it or away from the bar to remove it, and set the color of the selected stop below.
 The opacity is given in percent and multiplied with the alpha of the color, by default 100 and 40 for the highlighter, text uses it for its background, see below.
 It is configured in the `[style]` section of the [config.toml][config.toml], with a table per tool like `[style.arrow]`.
 Values missing for a tool are taken from the shared `[style]`.
@@ -158,6 +162,11 @@ round-caps = false
 
 [style.marker]
 fill = true
+
+# filled arrow fading from orange at the tail into red at the head
+[style.arrow]
+fill = true
+gradient = ["#ffae3cff", "#ff3c3cff"]
 ```
 
 <!-- --8<-- [end:styles] -->

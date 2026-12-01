@@ -1,5 +1,5 @@
 use anyhow::Result;
-use femtovg::{FontId, Paint, Path};
+use femtovg::{FontId, Path};
 use relm4::{Sender, gtk::gdk::Key};
 
 use crate::{
@@ -90,7 +90,10 @@ impl Drawable for Rectangle {
             self.style.effective_corner_radius(),
         );
 
-        let paint = Paint::from(self.style);
+        let paint = self.style.axis_paint(
+            (self.top_left.x.min(self.top_left.x + self.size.x), 0.0),
+            (self.top_left.x.max(self.top_left.x + self.size.x), 0.0),
+        );
         if self.style.fill {
             canvas.fill_path(&path, &paint);
         }
