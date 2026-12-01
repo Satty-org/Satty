@@ -15,6 +15,8 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 
 ### Added
 
+- Gradients for line, arrow, rectangle and ellipse: `gradient` in `[style]` and per tool, and a gradient editor in the style toolbar.
+
 ### Changed
 
 ### Fixed

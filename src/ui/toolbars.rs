@@ -6,11 +6,12 @@ use crate::{
     configuration::{APP_CONFIG, Action},
     keybindings::{ShortcutCommand, ShortcutRegistry},
     math::{Vec2D, get_closest_aspect_ratio},
-    style::{Color, Size, SizePreset, StyleField, StyleScope},
+    style::{Color, Gradient, Size, SizePreset, StyleField, StyleScope},
     tools::Tools,
 };
 
 use crate::tools::GroupableTool;
+use crate::ui::gradient_editor::GradientEditor;
 use crate::ui::tool_group_button::{ToolGroupButton, ToolGroupButtonInput, ToolGroupInit};
 use relm4::gtk::{
     gdk::Key,
@@ -35,6 +36,8 @@ pub struct ToolsToolbar {
 pub struct StyleToolbar {
     custom_color: RGBA,
     custom_color_pixbuf: Pixbuf,
+    gradient_editor: GradientEditor,
+    gradient_button: gtk::ToggleButton,
     color_action: SimpleAction,
     size: Size,
     size_presets: [Size; 3],
@@ -65,6 +68,8 @@ pub enum ToolbarEvent {
     FocusCanvas,
     ToolSelected(Tools),
     ColorSelected(Color),
+    /// the gradient to paint with instead of the color, None for the color
+    GradientSelected(Option<Gradient>),
     SetFill(bool),
     SizeSelected(Size),
     SizePresetSelected(SizePreset),
@@ -92,6 +97,10 @@ pub enum ToolsToolbarInput {
 pub enum StyleToolbarInput {
     ColorButtonSelected(ColorButtons),
     SetColor(Color),
+    /// the gradient of the style, sent after its color
+    SetGradient(Option<Gradient>),
+    /// edited in the gradient editor
+    GradientEdited(Gradient),
     SetFill(bool),
     SetRoundCaps(bool),
     SetSize(Size),
@@ -522,6 +531,7 @@ impl SimpleComponent for ToolsToolbar {
 pub enum ColorButtons {
     Palette(u64),
     Custom,
+    Gradient,
 }
 
 impl StyleToolbar {
@@ -616,7 +626,7 @@ impl StyleToolbar {
         let config = APP_CONFIG.read();
         match button {
             ColorButtons::Palette(n) => config.color_palette().palette()[n as usize],
-            ColorButtons::Custom => self.custom_color.into(),
+            ColorButtons::Custom | ColorButtons::Gradient => self.custom_color.into(),
         }
     }
 }
@@ -666,6 +676,20 @@ impl Component for StyleToolbar {
                 set_tooltip: "Pick custom color",
 
                 connect_clicked => StyleToolbarInput::ShowColorDialog,
+            },
+            gtk::Separator {},
+            #[name(gradient_button)]
+            gtk::ToggleButton {
+                set_focusable: false,
+                set_hexpand: false,
+
+                set_child: Some(model.gradient_editor.preview()),
+                ActionablePlus::set_action::<ColorAction>: ColorButtons::Gradient,
+                #[watch]
+                set_tooltip: &model.scope_tooltip(
+                    "gradient, click to edit it and again to close the editor",
+                    StyleField::Color,
+                ),
             },
             gtk::Separator {},
             #[name(size_small_button)]
@@ -858,13 +882,38 @@ impl Component for StyleToolbar {
                 }
             }
             StyleToolbarInput::ColorButtonSelected(button) => {
-                let color = self.map_button_to_color(button);
                 self.color_action.change_state(&button.to_variant());
                 self.selected_color = button;
                 self.update_own_indicators();
+                // the gradient button opens its editor, and closes it when clicked again
+                let event = if button == ColorButtons::Gradient {
+                    self.gradient_editor.toggle(&self.gradient_button);
+                    ToolbarEvent::GradientSelected(Some(self.gradient_editor.gradient()))
+                } else {
+                    self.gradient_editor.close();
+                    ToolbarEvent::ColorSelected(self.map_button_to_color(button))
+                };
+                sender.output_sender().emit(event);
+            }
+            StyleToolbarInput::SetGradient(gradient) => {
+                // without a gradient the button of the color stays selected
+                if let Some(gradient) = gradient {
+                    self.gradient_editor.set_gradient(gradient);
+                    self.color_action
+                        .change_state(&ColorButtons::Gradient.to_variant());
+                    self.selected_color = ColorButtons::Gradient;
+                    self.update_own_indicators();
+                }
+            }
+            StyleToolbarInput::GradientEdited(gradient) => {
+                // editing selects the gradient, so the changes are seen on the canvas
+                self.color_action
+                    .change_state(&ColorButtons::Gradient.to_variant());
+                self.selected_color = ColorButtons::Gradient;
+                self.update_own_indicators();
                 sender
                     .output_sender()
-                    .emit(ToolbarEvent::ColorSelected(color));
+                    .emit(ToolbarEvent::GradientSelected(Some(gradient)));
             }
             StyleToolbarInput::SetColor(color) => {
                 let palette_match = APP_CONFIG
@@ -1018,10 +1067,21 @@ impl Component for StyleToolbar {
             .unwrap_or(Color::red());
         let custom_color_pixbuf = create_icon_pixbuf(custom_color);
 
+        // the gradient of the initial tool, or one that can be told from the first color
+        let gradient = initial_style
+            .gradient
+            .unwrap_or_else(|| Gradient::two(Color::orange(), initial_style.color));
+        let sender_tmp = sender.clone();
+        let gradient_editor = GradientEditor::new(gradient, move |gradient| {
+            sender_tmp.input(StyleToolbarInput::GradientEdited(gradient));
+        });
+
         // create model
         let mut model = StyleToolbar {
             custom_color: custom_color.into(),
             custom_color_pixbuf,
+            gradient_editor,
+            gradient_button: gtk::ToggleButton::new(),
             color_action: SimpleAction::from(color_action.clone()),
             size: initial_style.size,
             size_presets: initial_style.presets,
@@ -1047,15 +1107,20 @@ impl Component for StyleToolbar {
         // create widgets
         let widgets = view_output!();
         model.size_spin_button = widgets.size_spin_button.clone();
+        model.gradient_button = widgets.gradient_button.clone();
 
         model.update_palette_tooltips();
         widgets.size_spin_button.set_tooltip_text(Some(
             &model.scope_tooltip(&model.size_spin_hint, StyleField::Size),
         ));
-        let buttons: [(&gtk::Widget, OwnIndicator); 4] = [
+        let buttons: [(&gtk::Widget, OwnIndicator); 5] = [
             (
                 widgets.custom_color_button.upcast_ref(),
                 OwnIndicator::Color(ColorButtons::Custom),
+            ),
+            (
+                widgets.gradient_button.upcast_ref(),
+                OwnIndicator::Color(ColorButtons::Gradient),
             ),
             (widgets.size_spin_button.upcast_ref(), OwnIndicator::Size),
             (widgets.fill_button.upcast_ref(), OwnIndicator::Fill),
@@ -1078,6 +1143,7 @@ impl Component for StyleToolbar {
 
         // select the button of the initial color, may be a custom one
         sender.input(StyleToolbarInput::SetColor(initial_style.color));
+        sender.input(StyleToolbarInput::SetGradient(initial_style.gradient));
 
         ComponentParts { model, widgets }
     }
@@ -1111,6 +1177,7 @@ impl ToVariant for ColorButtons {
         Variant::from(match *self {
             Self::Palette(i) => i,
             Self::Custom => u64::MAX,
+            Self::Gradient => u64::MAX - 1,
         })
     }
 }
@@ -1119,6 +1186,7 @@ impl FromVariant for ColorButtons {
     fn from_variant(variant: &Variant) -> Option<Self> {
         <u64>::from_variant(variant).map(|v| match v {
             u64::MAX => Self::Custom,
+            v if v == u64::MAX - 1 => Self::Gradient,
             _ => Self::Palette(v),
         })
     }

@@ -1,5 +1,5 @@
 use anyhow::Result;
-use femtovg::{FontId, Paint, Path};
+use femtovg::{FontId, Path};
 use relm4::Sender;
 
 use crate::{
@@ -265,6 +265,9 @@ impl Drawable for Arrow {
             Vec2D::new(arrow_length, 0.0) - Vec2D::from_angle(head_half_angle) * head_side_length;
         let midpoint_x = head_left.x + midpoint_offset;
 
+        // The canvas is rotated, a gradient runs along the x-axis from start to end.
+        let paint = self.style.axis_paint((0.0, 0.0), (arrow_length, 0.0));
+
         if self.style.fill {
             // Draw a 'fat' arrow.
             let mut path = Path::new();
@@ -282,13 +285,13 @@ impl Drawable for Arrow {
             path.line_to(midpoint_x, tail_half_width_head); // G
 
             if round_caps {
-                let mut paint: Paint = self.style.into();
-                paint.set_line_join(femtovg::LineJoin::Round);
-                // paint.set_color(femtovg::Color::white()); // to debug
-                canvas.stroke_path(&path, &paint);
-                canvas.fill_path(&path, &self.style.into());
+                let mut stroke = paint.clone();
+                stroke.set_line_join(femtovg::LineJoin::Round);
+                // stroke.set_color(femtovg::Color::white()); // to debug
+                canvas.stroke_path(&path, &stroke);
+                canvas.fill_path(&path, &paint);
             } else {
-                canvas.fill_path(&path, &self.style.into());
+                canvas.fill_path(&path, &paint);
             }
         } else {
             // Draw a 'thin' arrow head.
@@ -303,7 +306,7 @@ impl Drawable for Arrow {
                 path.move_to(arrow_start, 0.0); // A
                 path.line_to(arrow_length - line_width, 0.0); // B
             }
-            canvas.stroke_path(&path, &self.style.into());
+            canvas.stroke_path(&path, &paint);
         }
 
         canvas.restore();
