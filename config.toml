@@ -101,6 +101,12 @@ input-scale = 1.0
 [style]
 # 1-based index into the color palette or a color in RRGGBBAA format like "#f0932bff"
 color = 1
+# Gradient painted instead of the color by line, arrow, rectangle and ellipse (NEXTRELEASE)
+# A list of 2 to 8 stops from the start to the end of lines and arrows, from left to right for the others.
+# A stop is a color like above, or a table with color and position (0 to 1); stops without position are spread evenly.
+# It belongs to the color: a tool with its own color needs its own gradient, and choosing a color in the toolbar switches it off.
+# gradient = ["#f0932bff", "#eb4d4bff"]
+# gradient = [{ color = 1, position = 0 }, { color = "#c825b8ff", position = 0.3 }, { color = 2, position = 1 }]
 # The size is a value from 0 to 999 with one decimal place, its meaning depends on the tool.
 # Here it is the line width of pen, brush, line, arrow, rectangle and ellipse.
 size = 5

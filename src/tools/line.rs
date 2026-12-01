@@ -1,5 +1,5 @@
 use anyhow::Result;
-use femtovg::{FontId, Paint, Path};
+use femtovg::{FontId, Path};
 use relm4::Sender;
 
 use crate::{
@@ -82,7 +82,9 @@ impl Drawable for Line {
             self.end
         };
         path.line_to(end.x, end.y);
-        let paint: Paint = self.style.into();
+        let paint = self
+            .style
+            .axis_paint((self.start.x, self.start.y), (end.x, end.y));
         canvas.stroke_path(&path, &paint);
 
         Ok(())

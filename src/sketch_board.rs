@@ -25,7 +25,7 @@ use crate::ime::pango_adapter::spans_from_pango_attrs;
 use crate::keybindings::{self, ActionTrigger, ShortcutCommand, ShortcutRegistry};
 use crate::logging::{LogLevel, LogSeverity, log, log_result_with_pixbuf, log_with_severity};
 use crate::math::{Vec2D, crop_rect_in_bounds};
-use crate::style::{Color, Size, SizePreset, Style, StyleField, StyleFields, StyleScope};
+use crate::style::{Color, Gradient, Size, SizePreset, Style, StyleField, StyleFields, StyleScope};
 
 use crate::tools::{
     ImagePlacement, PointerTool, RenderingMode, TextTool, Tool, ToolEvent, ToolUpdateResult, Tools,
@@ -73,6 +73,8 @@ pub enum SketchBoardOutput {
     ToolSwitchShortcut(Tools),
     ColorSwitchShortcut(u64),
     SetColor(Color),
+    /// sent after the color
+    SetGradient(Option<Gradient>),
     SetSize(Size),
     SetSizePresets([Size; 3]),
     /// the active tool and the style fields it has itself
@@ -465,10 +467,13 @@ impl SketchBoard {
 
         let old_style = self.style;
 
-        if old_style.color != style.color {
+        if old_style.color != style.color || old_style.gradient != style.gradient {
             sender
                 .output_sender()
                 .emit(SketchBoardOutput::SetColor(style.color));
+            sender
+                .output_sender()
+                .emit(SketchBoardOutput::SetGradient(style.gradient));
         }
         if old_style.size != style.size {
             sender
@@ -496,6 +501,7 @@ impl SketchBoard {
     fn emit_style_to_toolbar(&self, sender: &ComponentSender<Self>) {
         let output = sender.output_sender();
         output.emit(SketchBoardOutput::SetColor(self.style.color));
+        output.emit(SketchBoardOutput::SetGradient(self.style.gradient));
         output.emit(SketchBoardOutput::SetSizePresets(self.style.presets));
         output.emit(SketchBoardOutput::SetSize(self.style.size));
         output.emit(SketchBoardOutput::SetFill(self.style.fill));
@@ -1436,6 +1442,12 @@ impl SketchBoard {
             }
             ToolbarEvent::ColorSelected(color) => {
                 self.style.color = color;
+                self.style.gradient = None;
+                self.store_style_field(StyleField::Color);
+                self.set_drawable_style_from_toolbar_style()
+            }
+            ToolbarEvent::GradientSelected(gradient) => {
+                self.style.gradient = gradient;
                 self.store_style_field(StyleField::Color);
                 self.set_drawable_style_from_toolbar_style()
             }

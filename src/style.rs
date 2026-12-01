@@ -15,6 +15,9 @@ use crate::tools::Tools;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Style {
     pub color: Color,
+    /// painted instead of the color by the tools supporting it; belongs to
+    /// [`StyleField::Color`]
+    pub gradient: Option<Gradient>,
     pub size: Size,
     pub fill: bool,
     pub round_caps: bool,
@@ -84,6 +87,161 @@ pub struct Color {
     pub g: u8,
     pub b: u8,
     pub a: u8,
+}
+
+/// The most stops a [`Gradient`] can have.
+pub const MAX_GRADIENT_STOPS: usize = 8;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GradientStop {
+    /// from 0.0 at the start to 1.0 at the end
+    pub position: f32,
+    pub color: Color,
+}
+
+/// A linear gradient of 2 to [`MAX_GRADIENT_STOPS`] stops sorted by position.
+/// It runs along lines and arrows, from the start to the end, and from left
+/// to right over rectangles and ellipses.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Gradient {
+    // an array instead of a Vec keeps the style Copy
+    stops: [GradientStop; MAX_GRADIENT_STOPS],
+    len: usize,
+}
+
+impl Gradient {
+    /// None with less than two stops, stops beyond the maximum are dropped.
+    pub fn new(stops: impl IntoIterator<Item = GradientStop>) -> Option<Self> {
+        let mut sorted: Vec<GradientStop> = stops
+            .into_iter()
+            .take(MAX_GRADIENT_STOPS)
+            .map(|stop| GradientStop {
+                position: if stop.position.is_finite() {
+                    stop.position.clamp(0.0, 1.0)
+                } else {
+                    0.0
+                },
+                color: stop.color,
+            })
+            .collect();
+        if sorted.len() < 2 {
+            return None;
+        }
+        // stable, stops at the same position keep their order
+        sorted.sort_by(|a, b| a.position.total_cmp(&b.position));
+
+        // unused stops are all the same, so equal gradients compare equal
+        let unused = GradientStop {
+            position: 0.0,
+            color: Color::new(0, 0, 0, 0),
+        };
+        let mut array = [unused; MAX_GRADIENT_STOPS];
+        array[..sorted.len()].copy_from_slice(&sorted);
+        Some(Self {
+            stops: array,
+            len: sorted.len(),
+        })
+    }
+
+    pub fn two(start: Color, end: Color) -> Self {
+        let stop = |position, color| GradientStop { position, color };
+        Self::new([stop(0.0, start), stop(1.0, end)]).expect("two stops are a gradient")
+    }
+
+    pub fn stops(&self) -> &[GradientStop] {
+        &self.stops[..self.len]
+    }
+
+    /// The color at `position`, interpolated between the stops around it.
+    pub fn color_at(&self, position: f32) -> Color {
+        let stops = self.stops();
+        let Some(next) = stops.iter().position(|stop| stop.position >= position) else {
+            return stops[stops.len() - 1].color;
+        };
+        if next == 0 {
+            return stops[0].color;
+        }
+        let (a, b) = (stops[next - 1], stops[next]);
+        let span = b.position - a.position;
+        let t = if span > f32::EPSILON {
+            (position - a.position) / span
+        } else {
+            1.0
+        };
+        let mix = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * t).round() as u8;
+        Color::new(
+            mix(a.color.r, b.color.r),
+            mix(a.color.g, b.color.g),
+            mix(a.color.b, b.color.b),
+            mix(a.color.a, b.color.a),
+        )
+    }
+
+    /// With a stop added at `position` in the color the gradient has there,
+    /// and the index of the new stop. None if the gradient is full.
+    pub fn with_stop_added(&self, position: f32) -> Option<(Self, usize)> {
+        if self.len >= MAX_GRADIENT_STOPS {
+            return None;
+        }
+        let position = position.clamp(0.0, 1.0);
+        let stop = GradientStop {
+            position,
+            color: self.color_at(position),
+        };
+        let index = self
+            .stops()
+            .iter()
+            .position(|s| s.position > position)
+            .unwrap_or(self.len);
+        let mut stops = self.stops().to_vec();
+        stops.insert(index, stop);
+        Self::new(stops).map(|gradient| (gradient, index))
+    }
+
+    /// Without the stop at `index`. None if only two stops are left.
+    pub fn with_stop_removed(&self, index: usize) -> Option<Self> {
+        if self.len <= 2 || index >= self.len {
+            return None;
+        }
+        let mut stops = self.stops().to_vec();
+        stops.remove(index);
+        Self::new(stops)
+    }
+
+    /// With the stop at `index` moved to `position`, and its index afterwards:
+    /// a stop moved past another one changes places with it.
+    pub fn with_stop_moved(&self, index: usize, position: f32) -> (Self, usize) {
+        if index >= self.len {
+            return (*self, index);
+        }
+        let position = position.clamp(0.0, 1.0);
+        let mut stops = self.stops().to_vec();
+        let mut stop = stops.remove(index);
+        stop.position = position;
+        let new_index = stops
+            .iter()
+            .position(|s| s.position > position)
+            .unwrap_or(stops.len());
+        stops.insert(new_index, stop);
+        (Self::new(stops).unwrap_or(*self), new_index)
+    }
+
+    pub fn with_stop_color(&self, index: usize, color: Color) -> Self {
+        let mut gradient = *self;
+        if index < self.len {
+            gradient.stops[index].color = color;
+        }
+        gradient
+    }
+
+    /// Running in the other direction.
+    pub fn reversed(&self) -> Self {
+        Self::new(self.stops().iter().rev().map(|stop| GradientStop {
+            position: 1.0 - stop.position,
+            color: stop.color,
+        }))
+        .unwrap_or(*self)
+    }
 }
 
 /// Size of an annotation, its meaning depends on the tool, e.g. line width,
@@ -311,7 +469,10 @@ impl Style {
     /// Copies `field` from `other`.
     pub fn copy_field(&mut self, field: StyleField, other: &Style) {
         match field {
-            StyleField::Color => self.color = other.color,
+            StyleField::Color => {
+                self.color = other.color;
+                self.gradient = other.gradient;
+            }
             StyleField::Size => {
                 self.size = other.size;
                 self.presets = other.presets;
@@ -348,6 +509,26 @@ impl Style {
         color
     }
 
+    /// The paint for a shape with its axis from `start` to `end`: the
+    /// gradient along the axis, or the color without a gradient.
+    pub fn axis_paint(&self, start: (f32, f32), end: (f32, f32)) -> Paint {
+        let paint: Paint = (*self).into();
+        let Some(gradient) = self.gradient else {
+            return paint;
+        };
+        let alpha = self.opacity.clamp(0.0, 100.0) / 100.0;
+        let stops = gradient.stops().iter().map(|stop| {
+            let mut color: femtovg::Color = stop.color.into();
+            color.a *= alpha;
+            (stop.position, color)
+        });
+        // keep line width, caps and anti aliasing of the style
+        Paint::linear_gradient_stops(start.0, start.1, end.0, end.1, stops)
+            .with_anti_alias(true)
+            .with_line_cap(paint.line_cap_start())
+            .with_line_width(paint.line_width())
+    }
+
     pub fn preset(&self, preset: SizePreset) -> Size {
         self.presets[preset as usize]
     }
@@ -380,6 +561,7 @@ mod tests {
     fn style(color: Color, size: f32) -> Style {
         Style {
             color,
+            gradient: None,
             size: Size::new(size),
             fill: false,
             round_caps: true,
@@ -404,5 +586,59 @@ mod tests {
 
         own.set(StyleField::Size, false);
         assert!(!own.contains(StyleField::Size));
+    }
+
+    #[test]
+    fn gradient_follows_color() {
+        let shared = style(Color::red(), 5.0);
+        let mut tool = style(Color::blue(), 5.0);
+        tool.gradient = Some(Gradient::two(Color::orange(), Color::red()));
+        let mut own = StyleFields::default();
+        assert_eq!(tool.merged_with(&shared, own).gradient, None);
+
+        own.set(StyleField::Color, true);
+        let merged = tool.merged_with(&shared, own);
+        assert_eq!(merged.color, Color::blue());
+        assert_eq!(merged.gradient, tool.gradient);
+    }
+
+    #[test]
+    fn gradient_stops() {
+        let stop = |position, color| GradientStop { position, color };
+        assert_eq!(Gradient::new([stop(0.0, Color::red())]), None);
+
+        // sorted and clamped
+        let gradient = Gradient::new([stop(2.0, Color::blue()), stop(-1.0, Color::red())]).unwrap();
+        assert_eq!(
+            gradient.stops(),
+            [stop(0.0, Color::red()), stop(1.0, Color::blue())]
+        );
+        assert_eq!(gradient, Gradient::two(Color::red(), Color::blue()));
+
+        let black = Color::new(0, 0, 0, 255);
+        let white = Color::new(255, 255, 255, 255);
+        let gradient = Gradient::two(black, white);
+        assert_eq!(gradient.color_at(0.5), Color::new(128, 128, 128, 255));
+        assert_eq!(gradient.color_at(-1.0), black);
+        assert_eq!(gradient.color_at(2.0), white);
+
+        let (added, index) = gradient.with_stop_added(0.25).unwrap();
+        assert_eq!(index, 1);
+        assert_eq!(added.stops()[1], stop(0.25, Color::new(64, 64, 64, 255)));
+
+        // moved past the last stop it changes places with it
+        let (moved, index) = added.with_stop_moved(1, 1.0);
+        assert_eq!(index, 2);
+        assert_eq!(moved.stops()[1], stop(1.0, white));
+
+        assert_eq!(added.with_stop_removed(1), Some(gradient));
+        assert_eq!(gradient.with_stop_removed(0), None);
+        assert_eq!(gradient.reversed(), Gradient::two(white, black));
+
+        let mut full = gradient;
+        while let Some((next, _)) = full.with_stop_added(0.5) {
+            full = next;
+        }
+        assert_eq!(full.stops().len(), MAX_GRADIENT_STOPS);
     }
 }

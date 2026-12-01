@@ -11,7 +11,9 @@ use xdg::{BaseDirectories, BaseDirectoriesError};
 
 use crate::logging::log;
 use crate::{
-    style::{Color, Size, Style, StyleField, StyleFields},
+    style::{
+        Color, Gradient, GradientStop, MAX_GRADIENT_STOPS, Size, Style, StyleField, StyleFields,
+    },
     tools::Tools,
 };
 
@@ -449,12 +451,23 @@ impl Configuration {
                 .map(|(tool, style)| (tool.to_string(), style)),
         );
         for (name, style) in styles {
-            if let Some(color @ ColorSpec::Index(index)) = &style.color
-                && color.resolve(&self.color_palette).is_none()
+            let gradient_colors = style.gradient.iter().flatten().map(GradientStopSpec::color);
+            for color in style.color.iter().chain(gradient_colors) {
+                if let ColorSpec::Index(index) = color
+                    && color.resolve(&self.color_palette).is_none()
+                {
+                    log_config_error(format!(
+                        "Invalid color index in config [style] for {name}: {index}, the palette has {} colors",
+                        self.color_palette.palette().len()
+                    ));
+                }
+            }
+            if let Some(gradient) = &style.gradient
+                && (gradient.len() == 1 || gradient.len() > MAX_GRADIENT_STOPS)
             {
                 log_config_error(format!(
-                    "Invalid color index in config [style] for {name}: {index}, the palette has {} colors",
-                    self.color_palette.palette().len()
+                    "Invalid gradient in config [style] for {name}: it has {} stops, 2 to {MAX_GRADIENT_STOPS} are possible",
+                    gradient.len()
                 ));
             }
         }
@@ -676,7 +689,7 @@ impl Configuration {
         let mut own = StyleFields::default();
         own.set(
             StyleField::Color,
-            builtin_color(tool).is_some() || has(|s| s.color.is_some()),
+            builtin_color(tool).is_some() || has(|s| s.color.is_some() || s.gradient.is_some()),
         );
         own.set(
             StyleField::Size,
@@ -699,6 +712,17 @@ impl Configuration {
             builtin_opacity(tool).is_some() || has(|s| s.opacity.is_some()),
         );
         own
+    }
+
+    /// Stops without a position are spread evenly by their place in the list.
+    fn resolve_gradient(&self, stops: &[GradientStopSpec]) -> Option<Gradient> {
+        let last = stops.len().saturating_sub(1).max(1) as f32;
+        Gradient::new(stops.iter().enumerate().filter_map(|(i, stop)| {
+            Some(GradientStop {
+                position: stop.position().unwrap_or(i as f32 / last),
+                color: stop.color().resolve(&self.color_palette)?,
+            })
+        }))
     }
 
     fn resolve_style(&self, tool: Option<Tools>) -> Style {
@@ -745,8 +769,22 @@ impl Configuration {
             .or_else(|| self.color_palette.palette().first().copied())
             .unwrap_or(Color::red());
 
+        // the gradient belongs to the color: a tool with its own color does
+        // not take the shared gradient
+        let has_own_color =
+            tool_style.is_some_and(|s| s.color.is_some()) || tool.and_then(builtin_color).is_some();
+        let gradient = match tool_style.and_then(|s| s.gradient.as_ref()) {
+            Some(stops) => self.resolve_gradient(stops),
+            None if has_own_color => None,
+            None => shared
+                .gradient
+                .as_ref()
+                .and_then(|stops| self.resolve_gradient(stops)),
+        };
+
         Style {
             color,
+            gradient,
             size,
             fill: tool_style
                 .and_then(|s| s.fill)
@@ -1000,10 +1038,38 @@ impl ColorSpec {
     }
 }
 
+/// A stop of a gradient: just its color, or a table with color and position.
+#[derive(Deserialize, Debug)]
+#[serde(untagged)]
+enum GradientStopSpec {
+    Color(ColorSpec),
+    Stop {
+        color: ColorSpec,
+        position: Option<f32>,
+    },
+}
+
+impl GradientStopSpec {
+    fn color(&self) -> &ColorSpec {
+        match self {
+            GradientStopSpec::Color(color) | GradientStopSpec::Stop { color, .. } => color,
+        }
+    }
+
+    fn position(&self) -> Option<f32> {
+        match self {
+            GradientStopSpec::Color(_) => None,
+            GradientStopSpec::Stop { position, .. } => *position,
+        }
+    }
+}
+
 #[derive(Deserialize, Default, Debug)]
 #[serde(rename_all = "kebab-case")]
 struct StyleFile {
     color: Option<ColorSpec>,
+    /// an empty list means no gradient
+    gradient: Option<Vec<GradientStopSpec>>,
     size: Option<f32>,
     fill: Option<bool>,
     round_caps: Option<bool>,
@@ -1029,6 +1095,7 @@ impl StyleFile {
         }
         take!(
             color,
+            gradient,
             size,
             fill,
             round_caps,
@@ -1203,6 +1270,49 @@ mod tests {
         let text = config.style_for(Tools::Text);
         assert_eq!(text.presets.map(Size::value), [36.0, 54.0, 96.0]);
         assert_eq!(text.size.value(), 54.0);
+    }
+
+    #[test]
+    fn gradient() {
+        let config = config_with_style(
+            r##"
+            gradient = [1, "#00ff00ff"]
+
+            [arrow]
+            gradient = [
+                { color = "#000000ff" },
+                { color = "#ffffffff", position = 0.25 },
+                "#ff0000ff",
+            ]
+
+            [ellipse]
+            gradient = []
+
+            [rectangle]
+            color = 2
+            "##,
+        );
+
+        let first = config.color_palette().palette()[0];
+        let green = Color::new(0, 255, 0, 255);
+        assert_eq!(
+            config.style_for(Tools::Line).gradient,
+            Some(Gradient::two(first, green))
+        );
+
+        let arrow = config.style_for(Tools::Arrow).gradient.unwrap();
+        let positions: Vec<f32> = arrow.stops().iter().map(|stop| stop.position).collect();
+        assert_eq!(positions, [0.0, 0.25, 1.0]);
+        assert!(
+            config
+                .own_style_fields(Tools::Arrow)
+                .contains(StyleField::Color)
+        );
+
+        // an empty list switches the shared gradient off
+        assert_eq!(config.style_for(Tools::Ellipse).gradient, None);
+        // a tool with its own color does not take the shared gradient
+        assert_eq!(config.style_for(Tools::Rectangle).gradient, None);
     }
 
     #[test]
