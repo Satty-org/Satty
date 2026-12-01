@@ -892,6 +892,7 @@ impl FemtoVgAreaMut {
         self.render_background_image(canvas, onscreen)?;
         let background_image_id = self
             .background_image_id_aliased
+            .or(self.background_image_id_noaliasing)
             .expect("background image is uploaded before drawing layers");
 
         let bounds = (
