@@ -93,6 +93,9 @@ text-move-length = 50.0
 # This may be more useful to set via the command line.
 # Note, before 0.21.0 this is ignored with explicit resize.
 input-scale = 1.0
+# Draw a checkerboard behind transparent pixels (NEXTRELEASE). When false, transparent pixels
+# show the `.inner_box` CSS background-color, which can be themed in overrides.css.
+transparency-checkerboard = true
 
 # Styles of the tools (0.23.0)
 # corner-roundness (now corner-radius), default-fill-shapes and default-round-caps

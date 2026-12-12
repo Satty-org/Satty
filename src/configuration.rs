@@ -84,6 +84,7 @@ pub struct Configuration {
     keybinds: HashMap<String, String>, // key_binding -> tool_or_command
     zoom_factor: f32,
     pan_step_size: f32,
+    transparency_checkerboard: bool,
     text_move_length: f32,
     input_scale: Option<f32>,
     title: Option<String>,
@@ -345,6 +346,9 @@ impl Configuration {
         }
         if let Some(v) = general.pan_step_size {
             self.pan_step_size = v;
+        }
+        if let Some(v) = general.transparency_checkerboard {
+            self.transparency_checkerboard = v;
         }
         if let Some(v) = general.text_move_length {
             self.text_move_length = v;
@@ -816,6 +820,10 @@ impl Configuration {
         self.pan_step_size
     }
 
+    pub fn transparency_checkerboard(&self) -> bool {
+        self.transparency_checkerboard
+    }
+
     pub fn text_move_length(&self) -> f32 {
         self.text_move_length
     }
@@ -882,6 +890,7 @@ impl Default for Configuration {
             keybinds: HashMap::new(),
             zoom_factor: 1.1,
             pan_step_size: 50.,
+            transparency_checkerboard: true,
             text_move_length: 50.0,
             input_scale: None,
             title: None,
@@ -1079,6 +1088,7 @@ struct ConfigurationFileGeneral {
     brush_smooth_history_size: Option<usize>,
     zoom_factor: Option<f32>,
     pan_step_size: Option<f32>,
+    transparency_checkerboard: Option<bool>,
     text_move_length: Option<f32>,
     input_scale: Option<f32>,
     title: Option<String>,
