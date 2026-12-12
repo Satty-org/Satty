@@ -15,6 +15,8 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 
 ### Added
 
+- `transparency-checkerboard` option in `[general]` to hide the checkerboard behind transparent pixels. [#853]
+
 ### Changed
 
 ### Fixed
@@ -22,6 +24,8 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 ### Contributors
 
 Thanks to everyone who contributed to this release:
+
+- [@sand4rt](https://github.com/sand4rt)
 
 ## 0.23.1
 
@@ -225,5 +229,6 @@ Thanks to everyone who contributed to this release:
 [#830]: https://github.com/Satty-org/Satty/pull/830
 [#833]: https://github.com/Satty-org/Satty/pull/833
 [#849]: https://github.com/Satty-org/Satty/pull/849
+[#853]: https://github.com/Satty-org/Satty/pull/853
 
 <!-- --8<-- [end:changelog] -->
