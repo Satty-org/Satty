@@ -15,6 +15,8 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 
 ### Added
 
+- `transparency-checkerboard` option in `[general]` to hide the checkerboard behind transparent pixels.
+
 ### Changed
 
 ### Fixed
