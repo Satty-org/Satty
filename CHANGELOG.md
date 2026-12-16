@@ -15,6 +15,8 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 
 ### Added
 
+- Bind vertical mouse wheel scrolling to tools or commands with `scroll-up` and `scroll-down` in `[keybinds]`.
+
 ### Changed
 
 ### Fixed

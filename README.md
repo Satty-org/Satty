@@ -188,6 +188,7 @@ fill = true
 
 Mouse:
 
+- <kbd>Wheel</kbd>: Pan by default; vertical scrolling is configurable <sup>NEXTRELEASE</sup>
 - <kbd>Ctrl+Wheel</kbd>: Zoom in/out <sup>0.22.0</sup>
 - <kbd>Middle</kbd>: Pan
 
@@ -258,11 +259,23 @@ Shortcuts can be overwritten in the config by
 "BINDING" = "TOOL-OR-COMMAND"
 ```
 
-Where `BINDING` follows the GTK syntax. This means modifiers are enclosed in angle brackets (e.g., `<mod>`) and keys are specified by name (for example, `-` must be written as `minus`).
+For keyboard shortcuts, `BINDING` follows the GTK syntax. This means modifiers are enclosed in angle brackets (e.g., `<mod>`) and keys are specified by name (for example, `-` must be written as `minus`).
 
 Pressing any unbound key will print its name to the console.
 
 Setting a binding to `"none"` will unbind it.
+
+#### Mouse Wheel Bindings <sup>NEXTRELEASE</sup>
+
+Use `scroll-up` and `scroll-down` in `[keybinds]` to bind the vertical mouse wheel on the canvas to the same tools or commands as keyboard shortcuts. For example, to zoom at the pointer without holding <kbd>Ctrl</kbd>:
+
+```toml
+[keybinds]
+scroll-up = "zoom:1"
+scroll-down = "zoom:-1"
+```
+
+Omit either binding to keep panning in that direction, or set it to `"none"` to disable it. Modifier shortcuts such as <kbd>Ctrl+Wheel</kbd> and <kbd>Alt+Wheel</kbd>, horizontal wheel scrolling and touchpad gestures are unchanged.
 
 #### Keyboard Layouts <sup>0.23.0</sup>
 

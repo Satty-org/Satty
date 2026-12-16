@@ -10,7 +10,7 @@ use satty_cli::command_line::LogLevel;
 
 use crate::configuration::{APP_CONFIG, Action, log_config_error};
 use crate::logging::log;
-use crate::sketch_board::KeyEventMsg;
+use crate::sketch_board::{KeyEventMsg, MouseEventMsg, MouseEventType};
 use crate::style::SizePreset;
 use crate::tools::Tools;
 
@@ -342,9 +342,22 @@ impl fmt::Display for KeyBinding {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum ScrollDirection {
+    Up,
+    Down,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScrollBinding {
+    Command(ShortcutCommand),
+    Disabled,
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct ShortcutRegistry {
     key_bindings: HashMap<KeyBinding, ShortcutCommand>,
+    scroll_bindings: HashMap<ScrollDirection, ScrollBinding>,
 }
 
 impl ShortcutRegistry {
@@ -441,40 +454,81 @@ impl ShortcutRegistry {
         registry.add_key_binding("k", SC::ToggleRoundCaps);
 
         // merge with config keybinds, allowing config to override defaults
-        for (kb_str, tool_or_cmd) in APP_CONFIG.read().keybinds() {
-            if let Ok(tool) = Tools::from_str(tool_or_cmd.as_str()) {
-                registry.add_key_binding(kb_str, SC::SelectTool(tool));
-            } else if let Ok(tool) = Tools::from_str(kb_str.as_str()) {
-                registry.add_key_binding(tool_or_cmd, SC::SelectTool(tool));
-                log_config_error(format!(
-                    "Deprecated syntax for key binding: {kb_str} = \"{tool_or_cmd}\""
-                ));
-                log(
-                    &format!("Please update the config to: \"{tool_or_cmd}\" = \"{kb_str}\""),
-                    LogLevel::Warn,
-                );
-            } else if let Ok(command) = SC::from_str(tool_or_cmd.as_str()) {
-                registry.add_key_binding(kb_str, command);
-            } else if tool_or_cmd == "none" {
-                match KeyBinding::from_binding_str(kb_str) {
-                    Ok(key_binding) => {
-                        registry.key_bindings.remove(&key_binding);
-                    }
-                    Err(err) => {
-                        log_config_error(format!(
-                            "Invalid key binding '{}' for command 'none': {}",
-                            kb_str, err
-                        ));
-                    }
-                }
-            } else {
-                log_config_error(format!(
-                    "Unknown tool or command in config for key '{kb_str}': '{tool_or_cmd}'"
-                ));
-            }
+        for (binding, tool_or_command) in APP_CONFIG.read().keybinds() {
+            registry.apply_config_binding(binding, tool_or_command);
         }
 
         registry
+    }
+
+    fn apply_config_binding(&mut self, binding: &str, tool_or_command: &str) {
+        let command = if let Ok(tool) = Tools::from_str(tool_or_command) {
+            Some(ShortcutCommand::SelectTool(tool))
+        } else if let Ok(tool) = Tools::from_str(binding) {
+            self.add_key_binding(tool_or_command, ShortcutCommand::SelectTool(tool));
+            log_config_error(format!(
+                "Deprecated syntax for key binding: {binding} = \"{tool_or_command}\""
+            ));
+            log(
+                &format!("Please update the config to: \"{tool_or_command}\" = \"{binding}\""),
+                LogLevel::Warn,
+            );
+            return;
+        } else if let Ok(command) = ShortcutCommand::from_str(tool_or_command) {
+            Some(command)
+        } else if tool_or_command == "none" {
+            None
+        } else {
+            log_config_error(format!(
+                "Unknown tool or command in config for key '{binding}': '{tool_or_command}'"
+            ));
+            return;
+        };
+
+        let direction = match binding {
+            "scroll-up" => Some(ScrollDirection::Up),
+            "scroll-down" => Some(ScrollDirection::Down),
+            _ => None,
+        };
+        if let Some(direction) = direction {
+            self.scroll_bindings.insert(
+                direction,
+                command.map_or(ScrollBinding::Disabled, ScrollBinding::Command),
+            );
+        } else if let Some(command) = command {
+            self.add_key_binding(binding, command);
+        } else {
+            match KeyBinding::from_binding_str(binding) {
+                Ok(key_binding) => {
+                    self.key_bindings.remove(&key_binding);
+                }
+                Err(err) => {
+                    log_config_error(format!(
+                        "Invalid key binding '{binding}' for command 'none': {err}"
+                    ));
+                }
+            }
+        }
+    }
+
+    pub fn get_scroll_binding(&self, event: &MouseEventMsg) -> Option<ScrollBinding> {
+        if event.type_ != MouseEventType::Scroll
+            || event.is_touchpad
+            || event
+                .modifier
+                .intersects(gtk::accelerator_get_default_mod_mask())
+        {
+            return None;
+        }
+
+        let direction = if event.screen_pos.y < 0.0 {
+            ScrollDirection::Up
+        } else if event.screen_pos.y > 0.0 {
+            ScrollDirection::Down
+        } else {
+            return None;
+        };
+        self.scroll_bindings.get(&direction).copied()
     }
 
     pub fn get_command_for_key_event(&self, event: &KeyEventMsg) -> Option<ShortcutCommand> {
@@ -558,6 +612,86 @@ mod tests {
     // XKB keycodes of the keys at the US QWERTY positions of "b" and "z"
     const KEYCODE_B: u32 = 56;
     const KEYCODE_Z: u32 = 52;
+
+    fn scroll_event(dx: f64, dy: f64) -> MouseEventMsg {
+        use crate::sketch_board::{InputEvent, SketchBoardInput};
+
+        let SketchBoardInput::InputEvent(InputEvent::Mouse(event)) =
+            SketchBoardInput::new_scroll_event(dx, dy, ModifierType::empty(), false)
+        else {
+            unreachable!();
+        };
+        event
+    }
+
+    #[test]
+    fn scroll_bindings_override_each_direction_independently() {
+        let mut registry = ShortcutRegistry::default();
+        let up = scroll_event(0.0, -1.0);
+        let down = scroll_event(0.0, 1.0);
+
+        assert_eq!(registry.get_scroll_binding(&up), None);
+        assert_eq!(registry.get_scroll_binding(&down), None);
+
+        registry.apply_config_binding("scroll-up", "zoom:1");
+        assert_eq!(
+            registry.get_scroll_binding(&up),
+            Some(ScrollBinding::Command(ShortcutCommand::Zoom(1)))
+        );
+        assert_eq!(registry.get_scroll_binding(&down), None);
+
+        registry.apply_config_binding("scroll-down", "zoom:-1");
+        assert_eq!(
+            registry.get_scroll_binding(&down),
+            Some(ScrollBinding::Command(ShortcutCommand::Zoom(-1)))
+        );
+
+        registry.apply_config_binding("scroll-up", "none");
+        assert_eq!(
+            registry.get_scroll_binding(&up),
+            Some(ScrollBinding::Disabled)
+        );
+        registry.apply_config_binding("scroll-down", "pointer");
+        assert_eq!(
+            registry.get_scroll_binding(&down),
+            Some(ScrollBinding::Command(ShortcutCommand::SelectTool(
+                Tools::Pointer
+            )))
+        );
+    }
+
+    #[test]
+    fn scroll_bindings_only_match_unmodified_vertical_wheel_events() {
+        let mut registry = ShortcutRegistry::default();
+        registry.apply_config_binding("scroll-up", "zoom:1");
+        let up = scroll_event(0.0, -1.0);
+
+        assert_eq!(registry.get_scroll_binding(&scroll_event(1.0, 0.0)), None);
+        assert_eq!(
+            registry.get_scroll_binding(&MouseEventMsg {
+                is_touchpad: true,
+                ..up
+            }),
+            None
+        );
+        for modifier in [
+            ModifierType::CONTROL_MASK,
+            ModifierType::ALT_MASK,
+            ModifierType::SHIFT_MASK,
+        ] {
+            assert_eq!(
+                registry.get_scroll_binding(&MouseEventMsg { modifier, ..up }),
+                None
+            );
+        }
+        assert_eq!(
+            registry.get_scroll_binding(&MouseEventMsg {
+                modifier: ModifierType::LOCK_MASK,
+                ..up
+            }),
+            registry.get_scroll_binding(&up)
+        );
+    }
 
     #[test]
     fn non_latin_letters_are_detected() {

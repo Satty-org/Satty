@@ -22,7 +22,7 @@ use crate::configuration::{APP_CONFIG, Action};
 use crate::femtovg_area::FemtoVGArea;
 use crate::image_loading;
 use crate::ime::pango_adapter::spans_from_pango_attrs;
-use crate::keybindings::{self, ActionTrigger, ShortcutCommand, ShortcutRegistry};
+use crate::keybindings::{self, ActionTrigger, ScrollBinding, ShortcutCommand, ShortcutRegistry};
 use crate::logging::{LogLevel, LogSeverity, log, log_result_with_pixbuf, log_with_severity};
 use crate::math::{Vec2D, crop_rect_in_bounds};
 use crate::style::{Color, Size, SizePreset, Style, StyleField, StyleFields, StyleScope};
@@ -37,6 +37,11 @@ use xdg::BaseDirectories;
 type RenderedImage = Img<Vec<RGBA<u8>>>;
 const SAVE_AS_LAST_DIR_FILE: &str = "save_as_last_dir";
 const SAVE_AS_LAST_DIR_MAX_BYTES: u64 = 10_000;
+
+enum ShortcutSource {
+    Keyboard,
+    MouseWheel,
+}
 
 #[derive(Debug, Clone)]
 pub enum SketchBoardInput {
@@ -1597,11 +1602,11 @@ impl SketchBoard {
             ))
     }
 
-    fn dispatch_key_shortcut_command(
+    fn dispatch_shortcut_command(
         &mut self,
         command: ShortcutCommand,
         sender: ComponentSender<Self>,
-        active_tool_result: ToolUpdateResult,
+        source: ShortcutSource,
     ) -> ToolUpdateResult {
         match command {
             ShortcutCommand::SelectTool(tool) => {
@@ -1688,12 +1693,18 @@ impl SketchBoard {
             ShortcutCommand::Zoom(step_count) => {
                 if step_count != 0 {
                     let zoom_factor = APP_CONFIG.read().zoom_factor();
-                    let scale = if step_count > 0 {
-                        zoom_factor.powi(step_count as i32)
+                    let steps = i32::from(step_count);
+                    let scale = if steps > 0 {
+                        zoom_factor.powi(steps)
                     } else {
-                        (1.0 / zoom_factor).powi((-step_count) as i32)
+                        (1.0 / zoom_factor).powi(-steps)
                     };
-                    self.renderer.set_pointer_offset_center();
+                    match (source, self.last_pointer_pos) {
+                        (ShortcutSource::MouseWheel, Some(pos)) => {
+                            self.renderer.set_pointer_offset(pos);
+                        }
+                        _ => self.renderer.set_pointer_offset_center(),
+                    }
                     self.renderer.set_zoom_scale(scale);
                     self.renderer.request_render(&[]);
                 }
@@ -1717,14 +1728,12 @@ impl SketchBoard {
             ShortcutCommand::LowerSelection => self.move_selection_layer(-1),
             ShortcutCommand::ClearAll => self.handle_clear_all(&sender),
             ShortcutCommand::RunConfiguredActions(trigger) => {
-                if let ToolUpdateResult::Unmodified = active_tool_result {
-                    let actions = match trigger {
-                        ActionTrigger::Escape => APP_CONFIG.read().actions_on_escape(),
-                        ActionTrigger::Enter => APP_CONFIG.read().actions_on_enter(),
-                    };
-                    self.renderer.request_render(&actions);
-                }
-                active_tool_result
+                let actions = match trigger {
+                    ActionTrigger::Escape => APP_CONFIG.read().actions_on_escape(),
+                    ActionTrigger::Enter => APP_CONFIG.read().actions_on_enter(),
+                };
+                self.renderer.request_render(&actions);
+                ToolUpdateResult::Unmodified
             }
         }
     }
@@ -1957,18 +1966,21 @@ impl Component for SketchBoard {
                     // before handle_event_mouse_input rewrites pos to image coordinates
                     self.last_pointer_pos = Some(me.screen_pos);
                 }
+                let scroll_binding = if let InputEvent::Mouse(me) = &ie {
+                    self.shortcut_registry.get_scroll_binding(me)
+                } else {
+                    None
+                };
                 if matches!(ie, InputEvent::Mouse(_)) {
                     // changes pos to local coords
                     ie.handle_event_mouse_input(&self.renderer);
 
-                    let skip_default_mouse_handling = if let InputEvent::Mouse(me) = &ie {
-                        // Alt+Scroll changes the layer of the selection instead of panning
-                        me.type_ == MouseEventType::Scroll
-                            && self.active_tool_type() == Tools::Pointer
-                            && me.modifier.contains(ModifierType::ALT_MASK)
-                    } else {
-                        false
-                    };
+                    // Alt+Scroll changes the layer of the selection instead of panning
+                    let skip_default_mouse_handling = scroll_binding.is_some()
+                        || matches!(&ie, InputEvent::Mouse(me)
+                            if me.type_ == MouseEventType::Scroll
+                                && self.active_tool_type() == Tools::Pointer
+                                && me.modifier.contains(ModifierType::ALT_MASK));
 
                     // handle right click and other things
                     if !skip_default_mouse_handling {
@@ -1983,7 +1995,16 @@ impl Component for SketchBoard {
                     }
                 }
 
-                if let InputEvent::Key(ke) = ie {
+                if let Some(binding) = scroll_binding {
+                    match binding {
+                        ScrollBinding::Command(command) => self.dispatch_shortcut_command(
+                            command,
+                            sender,
+                            ShortcutSource::MouseWheel,
+                        ),
+                        ScrollBinding::Disabled => ToolUpdateResult::Unmodified,
+                    }
+                } else if let InputEvent::Key(ke) = ie {
                     let active_tool_result = if ke.key == Key::Escape
                         && self.active_tool_type() == Tools::Pointer
                         && self.pointer_tool.borrow().selected_index().is_some()
@@ -2005,10 +2026,10 @@ impl Component for SketchBoard {
                             if let Some(command) =
                                 self.shortcut_registry.get_command_for_key_event(&ke)
                             {
-                                self.dispatch_key_shortcut_command(
+                                self.dispatch_shortcut_command(
                                     command,
                                     sender,
-                                    active_tool_result,
+                                    ShortcutSource::Keyboard,
                                 )
                             } else {
                                 active_tool_result
