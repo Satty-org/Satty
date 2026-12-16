@@ -188,6 +188,7 @@ fill = true
 
 Mouse:
 
+- <kbd>Wheel</kbd>: Pan by default; mouse wheel shortcuts are configurable <sup>NEXTRELEASE</sup>
 - <kbd>Ctrl+Wheel</kbd>: Zoom in/out <sup>0.22.0</sup>
 - <kbd>Middle</kbd>: Pan
 
@@ -258,11 +259,51 @@ Shortcuts can be overwritten in the config by
 "BINDING" = "TOOL-OR-COMMAND"
 ```
 
-Where `BINDING` follows the GTK syntax. This means modifiers are enclosed in angle brackets (e.g., `<mod>`) and keys are specified by name (for example, `-` must be written as `minus`).
+For keyboard shortcuts, `BINDING` follows the GTK syntax. This means modifiers are enclosed in angle brackets (e.g., `<mod>`) and keys are specified by name (for example, `-` must be written as `minus`).
 
 Pressing any unbound key will print its name to the console.
 
 Setting a binding to `"none"` will unbind it.
+
+#### Pointer Shortcuts <sup>NEXTRELEASE</sup>
+
+In `[keybinds]`, pointer shortcuts on the canvas use the same tools and commands as keyboard shortcuts. Prefix a trigger with GTK modifiers such as `<Control>` or `<Shift><Alt>`. Only the exact modifier combination matches.
+
+| Trigger | Input |
+| --- | --- |
+| `scroll-up`, `scroll-down`, `scroll-left`, `scroll-right` | Mouse wheel. A diagonal event uses its dominant direction. This does not apply to touchpad two-finger scrolling. |
+| `left-click`, `middle-click`, `right-click` | Button press. Add `:N` to bind the Nth press of a multi-click sequence. A single-click binding (including `"none"`) also consumes later presses in the sequence unless they have their own `:N` binding. Earlier presses are not delayed. |
+| `pinch-in`, `pinch-out` | Pinch with two fingers together or apart. At most one command fires per gesture, once its direction is clear. If only one direction is bound, pinching the other way still zooms after the direction is established. |
+
+For example:
+
+```toml
+[keybinds]
+scroll-up = "zoom:1"
+scroll-down = "zoom:-1"
+"<Control>scroll-up" = "pan-up"
+right-click = "save-to-clipboard"
+"<Shift>left-click:3" = "toggle-toolbars"
+pinch-in = "scale:0"
+```
+
+Omit a binding to keep its usual behavior, or set it to `"none"` to consume that input without running a command.
+
+#### Migrating Action Settings <sup>NEXTRELEASE</sup>
+
+The `[general]` settings `actions-on-enter`, `actions-on-escape`, and `actions-on-right-click` are deprecated. They still work unless the corresponding input is explicitly rebound in `[keybinds]`. Their command-line flags still work.
+
+Use a single action name or a list of actions in `[keybinds]`. Lists run the same actions in the same order as the old settings. For example:
+
+```toml
+[keybinds]
+Return = ["save-to-clipboard", "exit"]
+KP_Enter = ["save-to-clipboard", "exit"]
+Escape = "exit"
+right-click = "save-to-file"
+```
+
+If you want to disable the default entirely, use `"none"`. For Enter, set both `Return` and `KP_Enter` to override the main and keypad keys.
 
 #### Keyboard Layouts <sup>0.23.0</sup>
 
