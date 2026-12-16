@@ -14,10 +14,15 @@ use crate::sketch_board::KeyEventMsg;
 use crate::style::SizePreset;
 use crate::tools::Tools;
 
+mod pointer;
+use pointer::PointerBinding;
+pub use pointer::{PinchGesture, PinchUpdate, PointerAction, PointerTrigger};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActionTrigger {
     Escape,
     Enter,
+    RightClick,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,6 +78,9 @@ impl fmt::Display for ShortcutCommand {
             ShortcutCommand::LowerSelection => "lower-selection",
             ShortcutCommand::RunConfiguredActions(ActionTrigger::Escape) => "run-actions-on-escape",
             ShortcutCommand::RunConfiguredActions(ActionTrigger::Enter) => "run-actions-on-enter",
+            ShortcutCommand::RunConfiguredActions(ActionTrigger::RightClick) => {
+                "run-actions-on-right-click"
+            }
             ShortcutCommand::ToggleToolbars => "toggle-toolbars",
 
             // top toolbar
@@ -147,6 +155,9 @@ impl FromStr for ShortcutCommand {
             "run-actions-on-enter" => {
                 Ok(ShortcutCommand::RunConfiguredActions(ActionTrigger::Enter))
             }
+            "run-actions-on-right-click" => Ok(ShortcutCommand::RunConfiguredActions(
+                ActionTrigger::RightClick,
+            )),
 
             // top toolbar
             text if text.starts_with("scale:") => {
@@ -345,6 +356,7 @@ impl fmt::Display for KeyBinding {
 #[derive(Debug, Default, Clone)]
 pub struct ShortcutRegistry {
     key_bindings: HashMap<KeyBinding, ShortcutCommand>,
+    pointer_bindings: HashMap<PointerBinding, PointerAction>,
 }
 
 impl ShortcutRegistry {
@@ -441,40 +453,69 @@ impl ShortcutRegistry {
         registry.add_key_binding("k", SC::ToggleRoundCaps);
 
         // merge with config keybinds, allowing config to override defaults
-        for (kb_str, tool_or_cmd) in APP_CONFIG.read().keybinds() {
-            if let Ok(tool) = Tools::from_str(tool_or_cmd.as_str()) {
-                registry.add_key_binding(kb_str, SC::SelectTool(tool));
-            } else if let Ok(tool) = Tools::from_str(kb_str.as_str()) {
-                registry.add_key_binding(tool_or_cmd, SC::SelectTool(tool));
-                log_config_error(format!(
-                    "Deprecated syntax for key binding: {kb_str} = \"{tool_or_cmd}\""
-                ));
-                log(
-                    &format!("Please update the config to: \"{tool_or_cmd}\" = \"{kb_str}\""),
-                    LogLevel::Warn,
-                );
-            } else if let Ok(command) = SC::from_str(tool_or_cmd.as_str()) {
-                registry.add_key_binding(kb_str, command);
-            } else if tool_or_cmd == "none" {
-                match KeyBinding::from_binding_str(kb_str) {
-                    Ok(key_binding) => {
-                        registry.key_bindings.remove(&key_binding);
-                    }
-                    Err(err) => {
-                        log_config_error(format!(
-                            "Invalid key binding '{}' for command 'none': {}",
-                            kb_str, err
-                        ));
-                    }
-                }
-            } else {
-                log_config_error(format!(
-                    "Unknown tool or command in config for key '{kb_str}': '{tool_or_cmd}'"
-                ));
-            }
+        for (binding, tool_or_command) in APP_CONFIG.read().keybinds() {
+            registry.apply_config_binding(binding, tool_or_command);
         }
 
         registry
+    }
+
+    fn apply_config_binding(&mut self, binding: &str, tool_or_command: &str) {
+        let command = if let Ok(tool) = Tools::from_str(tool_or_command) {
+            Some(ShortcutCommand::SelectTool(tool))
+        } else if let Ok(tool) = Tools::from_str(binding) {
+            self.add_key_binding(tool_or_command, ShortcutCommand::SelectTool(tool));
+            log_config_error(format!(
+                "Deprecated syntax for key binding: {binding} = \"{tool_or_command}\""
+            ));
+            log(
+                &format!("Please update the config to: \"{tool_or_command}\" = \"{binding}\""),
+                LogLevel::Warn,
+            );
+            return;
+        } else if let Ok(command) = ShortcutCommand::from_str(tool_or_command) {
+            Some(command)
+        } else if tool_or_command == "none" {
+            None
+        } else {
+            log_config_error(format!(
+                "Unknown tool or command in config for key '{binding}': '{tool_or_command}'"
+            ));
+            return;
+        };
+
+        match PointerBinding::from_binding_str(binding) {
+            Ok(Some(pointer)) => {
+                self.pointer_bindings.insert(
+                    pointer,
+                    command.map_or(PointerAction::Disabled, PointerAction::Command),
+                );
+            }
+            Ok(None) => match (KeyBinding::from_binding_str(binding), command) {
+                (Ok(key), Some(command)) => {
+                    self.key_bindings.insert(key, command);
+                }
+                (Ok(key), None) => {
+                    self.key_bindings.remove(&key);
+                }
+                (Err(err), _) => log_config_error(format!(
+                    "Invalid key binding '{binding}' for '{tool_or_command}': {err}"
+                )),
+            },
+            Err(err) => log_config_error(format!(
+                "Invalid pointer binding '{binding}' for '{tool_or_command}': {err}"
+            )),
+        }
+    }
+
+    pub fn get_pointer_action(
+        &self,
+        trigger: PointerTrigger,
+        modifiers: ModifierType,
+    ) -> Option<PointerAction> {
+        self.pointer_bindings
+            .get(&PointerBinding::new(trigger, modifiers))
+            .copied()
     }
 
     pub fn get_command_for_key_event(&self, event: &KeyEventMsg) -> Option<ShortcutCommand> {
@@ -558,6 +599,108 @@ mod tests {
     // XKB keycodes of the keys at the US QWERTY positions of "b" and "z"
     const KEYCODE_B: u32 = 56;
     const KEYCODE_Z: u32 = 52;
+
+    #[test]
+    fn pointer_shortcuts_share_the_config_and_command_parser_with_keys() {
+        use relm4::gtk::gdk;
+
+        let mut registry = ShortcutRegistry::default();
+        for (binding, action) in [
+            ("<Control>z", "undo"),
+            ("scroll-up", "zoom:1"),
+            ("<Primary>scroll-up", "zoom:-1"),
+            ("right-click", "pointer"),
+            ("<Shift>left-click:3", "toggle-toolbars"),
+            ("<Control>pinch-in", "run-actions-on-right-click"),
+            ("pinch-out", "none"),
+        ] {
+            registry.apply_config_binding(binding, action);
+        }
+
+        use PointerAction::{Command, Disabled};
+        use ShortcutCommand as SC;
+        let no_mods = ModifierType::empty();
+        let ctrl = ModifierType::CONTROL_MASK;
+        let shift = ModifierType::SHIFT_MASK;
+        let alt = ModifierType::ALT_MASK;
+        let wheel_up = PointerTrigger::wheel(0.0, -1.0, false).unwrap();
+        let right_click = PointerTrigger::Click {
+            button: gdk::BUTTON_SECONDARY,
+            count: 1,
+        };
+        let triple_click = PointerTrigger::Click {
+            button: gdk::BUTTON_PRIMARY,
+            count: 3,
+        };
+        assert_eq!(
+            registry.command_for_keys(Key::z, Key::z, None, ctrl),
+            Some(SC::Undo)
+        );
+        assert_eq!(
+            registry.get_pointer_action(wheel_up, no_mods),
+            Some(Command(SC::Zoom(1)))
+        );
+        assert_eq!(
+            registry.get_pointer_action(wheel_up, ctrl),
+            Some(Command(SC::Zoom(-1)))
+        );
+        assert_eq!(registry.get_pointer_action(wheel_up, ctrl | shift), None);
+        assert_eq!(
+            registry.get_pointer_action(wheel_up, ModifierType::LOCK_MASK),
+            Some(Command(SC::Zoom(1)))
+        );
+        assert_eq!(
+            registry.get_pointer_action(right_click, ModifierType::BUTTON3_MASK),
+            Some(Command(SC::SelectTool(Tools::Pointer)))
+        );
+        assert_eq!(registry.get_pointer_action(right_click, alt), None);
+        assert_eq!(
+            registry.get_pointer_action(triple_click, shift),
+            Some(Command(SC::ToggleToolbars))
+        );
+        assert_eq!(registry.get_pointer_action(triple_click, no_mods), None);
+        assert_eq!(
+            registry.get_pointer_action(
+                PointerTrigger::Click {
+                    button: gdk::BUTTON_PRIMARY,
+                    count: 2
+                },
+                shift
+            ),
+            None
+        );
+        assert_eq!(
+            registry.get_pointer_action(PointerTrigger::PinchIn, ctrl),
+            Some(Command(SC::RunConfiguredActions(ActionTrigger::RightClick)))
+        );
+        assert_eq!(
+            registry.get_pointer_action(PointerTrigger::PinchOut, no_mods),
+            Some(Disabled)
+        );
+        assert_eq!(
+            registry.get_pointer_action(PointerTrigger::wheel(0.0, 1.0, false).unwrap(), no_mods),
+            None
+        );
+
+        registry.apply_config_binding("<Control>z", "none");
+        assert_eq!(registry.command_for_keys(Key::z, Key::z, None, ctrl), None);
+    }
+
+    #[test]
+    fn invalid_pointer_bindings_are_rejected() {
+        for binding in [
+            "right-click:0",
+            "left-click:2:3",
+            "middle-click:foo",
+            "<Typo>scroll-up",
+        ] {
+            assert!(
+                PointerBinding::from_binding_str(binding).is_err(),
+                "{binding}"
+            );
+        }
+        assert_eq!(PointerBinding::from_binding_str("<Alt>Left"), Ok(None));
+    }
 
     #[test]
     fn non_latin_letters_are_detected() {

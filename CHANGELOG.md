@@ -15,6 +15,8 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 
 ### Added
 
+- Bind mouse wheel directions, button presses (including multi-click), and pinch gestures to tools or commands in `[keybinds]`, with optional modifiers. [#856]
+
 ### Changed
 
 ### Fixed
@@ -225,5 +227,6 @@ Thanks to everyone who contributed to this release:
 [#830]: https://github.com/Satty-org/Satty/pull/830
 [#833]: https://github.com/Satty-org/Satty/pull/833
 [#849]: https://github.com/Satty-org/Satty/pull/849
+[#856]: https://github.com/Satty-org/Satty/pull/856
 
 <!-- --8<-- [end:changelog] -->

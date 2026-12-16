@@ -22,7 +22,10 @@ use crate::configuration::{APP_CONFIG, Action};
 use crate::femtovg_area::FemtoVGArea;
 use crate::image_loading;
 use crate::ime::pango_adapter::spans_from_pango_attrs;
-use crate::keybindings::{self, ActionTrigger, ShortcutCommand, ShortcutRegistry};
+use crate::keybindings::{
+    self, ActionTrigger, PinchGesture, PinchUpdate, PointerAction, PointerTrigger, ShortcutCommand,
+    ShortcutRegistry,
+};
 use crate::logging::{LogLevel, LogSeverity, log, log_result_with_pixbuf, log_with_severity};
 use crate::math::{Vec2D, crop_rect_in_bounds};
 use crate::style::{Color, Size, SizePreset, Style, StyleField, StyleFields, StyleScope};
@@ -41,7 +44,8 @@ const SAVE_AS_LAST_DIR_MAX_BYTES: u64 = 10_000;
 #[derive(Debug, Clone)]
 pub enum SketchBoardInput {
     InputEvent(InputEvent),
-    PinchStart,
+    ClickShortcut(PointerAction, Vec2D),
+    PinchStart(ModifierType),
     PinchScale(f32),
     PinchEnd,
     NudgeSelection(Vec2D),
@@ -213,93 +217,59 @@ impl From<u32> for MouseButton {
     }
 }
 
-impl InputEvent {
-    fn handle_event_mouse_input(&mut self, renderer: &FemtoVGArea) -> Option<ToolUpdateResult> {
-        if let InputEvent::Mouse(me) = self {
-            match me.type_ {
-                MouseEventType::Click => {
-                    me.pos = renderer.abs_canvas_to_image_coordinates(me.pos);
-                    None
-                }
-                MouseEventType::Release => {
-                    me.pos = renderer.abs_canvas_to_image_coordinates(me.pos);
-                    None
-                }
-                MouseEventType::BeginDrag => {
-                    me.pos = renderer.abs_canvas_to_image_coordinates(me.pos);
-                    None
-                }
-                MouseEventType::PointerPos => {
-                    me.pos = renderer.abs_canvas_to_image_coordinates(me.pos);
-                    None
-                }
-                MouseEventType::EndDrag | MouseEventType::UpdateDrag => {
-                    me.pos = renderer.rel_canvas_to_image_coordinates(me.pos);
-                    None
-                }
-                _ => None,
+impl MouseEventMsg {
+    fn update_image_position(&mut self, renderer: &FemtoVGArea) {
+        match self.type_ {
+            MouseEventType::Click
+            | MouseEventType::Release
+            | MouseEventType::BeginDrag
+            | MouseEventType::PointerPos => {
+                self.pos = renderer.abs_canvas_to_image_coordinates(self.screen_pos);
             }
-        } else {
-            None
+            MouseEventType::EndDrag | MouseEventType::UpdateDrag => {
+                self.pos = renderer.rel_canvas_to_image_coordinates(self.screen_pos);
+            }
+            MouseEventType::Scroll => {}
         }
     }
 
-    fn handle_mouse_event(&mut self, renderer: &FemtoVGArea) -> Option<ToolUpdateResult> {
-        if let InputEvent::Mouse(me) = self {
-            match me.type_ {
-                MouseEventType::Click => {
-                    if me.button == MouseButton::Secondary {
-                        renderer.request_render(&APP_CONFIG.read().actions_on_right_click());
-                        None
-                    } else {
-                        None
-                    }
+    fn handle_canvas_navigation(&self, renderer: &FemtoVGArea) {
+        match self.type_ {
+            MouseEventType::EndDrag | MouseEventType::UpdateDrag
+                if self.button == MouseButton::Middle =>
+            {
+                renderer.set_drag_offset(self.screen_pos);
+                renderer.set_is_drag(true);
+                if self.type_ == MouseEventType::EndDrag {
+                    renderer.store_last_offset();
+                    renderer.set_is_drag(false);
                 }
-                MouseEventType::EndDrag | MouseEventType::UpdateDrag => {
-                    if me.button == MouseButton::Middle {
-                        renderer.set_drag_offset(me.screen_pos);
-                        renderer.set_is_drag(true);
-
-                        if me.type_ == MouseEventType::EndDrag {
-                            renderer.store_last_offset();
-                            renderer.set_is_drag(false);
-                        }
-                        renderer.request_render(&[]);
-                    }
-                    None
-                }
-
-                MouseEventType::Scroll => {
-                    if me.modifier.contains(ModifierType::CONTROL_MASK) {
-                        let mut factor = APP_CONFIG.read().zoom_factor();
-                        if me.is_touchpad {
-                            factor = 1.0 + (factor - 1.0) / 2.0; // decrease a bit
-                        };
-                        match me.pos.y {
-                            v if v < 0.0 => renderer.set_zoom_scale(factor),
-                            v if v > 0.0 => renderer.set_zoom_scale(1f32 / factor),
-                            _ => {}
-                        }
-                    } else {
-                        let pan_step_size = if me.is_touchpad {
-                            -2.0 // invert for natural scrolling and decrease a bit
-                        } else {
-                            APP_CONFIG.read().pan_step_size()
-                        };
-                        renderer.set_drag_offset(me.screen_pos * pan_step_size);
-                        renderer.store_last_offset();
-                    }
-                    renderer.request_render(&[]);
-                    None
-                }
-                MouseEventType::PointerPos => {
-                    renderer.set_pointer_offset(me.screen_pos);
-                    None
-                }
-                _ => None,
+                renderer.request_render(&[]);
             }
-        } else {
-            None
+            MouseEventType::Scroll => {
+                if self.modifier.contains(ModifierType::CONTROL_MASK) {
+                    let mut factor = APP_CONFIG.read().zoom_factor();
+                    if self.is_touchpad {
+                        factor = 1.0 + (factor - 1.0) / 2.0; // decrease a bit
+                    };
+                    match self.pos.y {
+                        v if v < 0.0 => renderer.set_zoom_scale(factor),
+                        v if v > 0.0 => renderer.set_zoom_scale(1.0 / factor),
+                        _ => {}
+                    }
+                } else {
+                    let pan_step_size = if self.is_touchpad {
+                        -2.0 // invert for natural scrolling and decrease a bit
+                    } else {
+                        APP_CONFIG.read().pan_step_size()
+                    };
+                    renderer.set_drag_offset(self.screen_pos * pan_step_size);
+                    renderer.store_last_offset();
+                }
+                renderer.request_render(&[]);
+            }
+            MouseEventType::PointerPos => renderer.set_pointer_offset(self.screen_pos),
+            _ => {}
         }
     }
 }
@@ -344,7 +314,7 @@ pub struct SketchBoard {
     active_tool: Rc<RefCell<dyn Tool>>,
     tool_edit_mode: bool,
     tools: ToolsManager,
-    pinch_last_scale: f32,
+    pinch_gesture: PinchGesture,
     pointer_tool: Rc<RefCell<PointerTool>>,
     text_tool: Rc<RefCell<TextTool>>,
     return_to_pointer_after_text_commit: bool,
@@ -1137,6 +1107,41 @@ impl SketchBoard {
         ToolUpdateResult::Unmodified
     }
 
+    fn handle_mouse_input(
+        &mut self,
+        mut event: MouseEventMsg,
+        sender: ComponentSender<Self>,
+    ) -> ToolUpdateResult {
+        if event.type_ == MouseEventType::Scroll
+            && let Some(trigger) =
+                PointerTrigger::wheel(event.screen_pos.x, event.screen_pos.y, event.is_touchpad)
+            && let Some(action) = self
+                .shortcut_registry
+                .get_pointer_action(trigger, event.modifier)
+        {
+            return self.dispatch_pointer_action(action, sender, self.last_pointer_pos);
+        }
+
+        event.update_image_position(&self.renderer);
+        if event.type_ == MouseEventType::PointerPos {
+            self.last_pointer_pos = Some(event.screen_pos);
+            if event.modifier.is_empty() {
+                self.update_mouse_cursor(event.pos);
+            }
+        } else if event.type_ == MouseEventType::Click && event.button == MouseButton::Secondary {
+            self.run_configured_actions(ActionTrigger::RightClick);
+        }
+
+        // Let the pointer tool reorder the selection on Alt+Scroll instead of panning.
+        if !(event.type_ == MouseEventType::Scroll
+            && self.active_tool_type() == Tools::Pointer
+            && event.modifier.contains(ModifierType::ALT_MASK))
+        {
+            event.handle_canvas_navigation(&self.renderer);
+        }
+        self.handle_pointer_tool_click(&event, &sender)
+    }
+
     fn handle_pointer_tool_click(
         &mut self,
         me: &MouseEventMsg,
@@ -1597,11 +1602,34 @@ impl SketchBoard {
             ))
     }
 
-    fn dispatch_key_shortcut_command(
+    fn dispatch_pointer_action(
+        &mut self,
+        action: PointerAction,
+        sender: ComponentSender<Self>,
+        zoom_anchor: Option<Vec2D>,
+    ) -> ToolUpdateResult {
+        match action {
+            PointerAction::Command(command) => {
+                self.dispatch_shortcut_command(command, sender, zoom_anchor)
+            }
+            PointerAction::Disabled => ToolUpdateResult::Unmodified,
+        }
+    }
+
+    fn run_configured_actions(&self, trigger: ActionTrigger) {
+        let actions = match trigger {
+            ActionTrigger::Escape => APP_CONFIG.read().actions_on_escape(),
+            ActionTrigger::Enter => APP_CONFIG.read().actions_on_enter(),
+            ActionTrigger::RightClick => APP_CONFIG.read().actions_on_right_click(),
+        };
+        self.renderer.request_render(&actions);
+    }
+
+    fn dispatch_shortcut_command(
         &mut self,
         command: ShortcutCommand,
         sender: ComponentSender<Self>,
-        active_tool_result: ToolUpdateResult,
+        zoom_anchor: Option<Vec2D>,
     ) -> ToolUpdateResult {
         match command {
             ShortcutCommand::SelectTool(tool) => {
@@ -1688,12 +1716,17 @@ impl SketchBoard {
             ShortcutCommand::Zoom(step_count) => {
                 if step_count != 0 {
                     let zoom_factor = APP_CONFIG.read().zoom_factor();
-                    let scale = if step_count > 0 {
-                        zoom_factor.powi(step_count as i32)
+                    let steps = i32::from(step_count);
+                    let scale = if steps > 0 {
+                        zoom_factor.powi(steps)
                     } else {
-                        (1.0 / zoom_factor).powi((-step_count) as i32)
+                        (1.0 / zoom_factor).powi(-steps)
                     };
-                    self.renderer.set_pointer_offset_center();
+                    if let Some(pos) = zoom_anchor {
+                        self.renderer.set_pointer_offset(pos);
+                    } else {
+                        self.renderer.set_pointer_offset_center();
+                    }
                     self.renderer.set_zoom_scale(scale);
                     self.renderer.request_render(&[]);
                 }
@@ -1717,14 +1750,8 @@ impl SketchBoard {
             ShortcutCommand::LowerSelection => self.move_selection_layer(-1),
             ShortcutCommand::ClearAll => self.handle_clear_all(&sender),
             ShortcutCommand::RunConfiguredActions(trigger) => {
-                if let ToolUpdateResult::Unmodified = active_tool_result {
-                    let actions = match trigger {
-                        ActionTrigger::Escape => APP_CONFIG.read().actions_on_escape(),
-                        ActionTrigger::Enter => APP_CONFIG.read().actions_on_enter(),
-                    };
-                    self.renderer.request_render(&actions);
-                }
-                active_tool_result
+                self.run_configured_actions(trigger);
+                ToolUpdateResult::Unmodified
             }
         }
     }
@@ -1790,6 +1817,21 @@ impl Component for SketchBoard {
                 set_hexpand: true,
                 set_can_focus: true,
                 set_focusable: true,
+
+                add_controller = gtk::GestureClick {
+                    set_button: 0,
+                    set_propagation_phase: gtk::PropagationPhase::Capture,
+                    connect_pressed[sender, shortcuts = model.shortcut_registry.clone()] => move |controller, count, x, y| {
+                        let trigger = PointerTrigger::Click { button: controller.current_button(), count };
+                        // Only a configured press claims the sequence, before the
+                        // regular click and drag handlers can act on it.
+                        if let Some(action) = shortcuts.get_pointer_action(trigger, controller.current_event_state())
+                            && controller.set_state(gtk::EventSequenceState::Claimed)
+                        {
+                            sender.input(SketchBoardInput::ClickShortcut(action, Vec2D::new(x as f32, y as f32)));
+                        }
+                    },
+                },
 
                 add_controller = gtk::GestureDrag {
                         set_button: 0,
@@ -1872,13 +1914,16 @@ impl Component for SketchBoard {
                 },
 
                 add_controller = gtk::GestureZoom {
-                    connect_begin[sender] => move |_, _| {
-                        sender.input(SketchBoardInput::PinchStart);
+                    connect_begin[sender] => move |controller, _| {
+                        sender.input(SketchBoardInput::PinchStart(controller.current_event_state()));
                     },
                     connect_scale_changed[sender] => move |_, scale| {
                         sender.input(SketchBoardInput::PinchScale(scale as f32));
                     },
                     connect_end[sender] => move |_, _| {
+                        sender.input(SketchBoardInput::PinchEnd);
+                    },
+                    connect_cancel[sender] => move |_, _| {
                         sender.input(SketchBoardInput::PinchEnd);
                     },
                 },
@@ -1950,107 +1995,62 @@ impl Component for SketchBoard {
         // handle resize ourselves, pass everything else to tool
         let sender_clone = sender.clone();
         let result = match msg {
-            SketchBoardInput::InputEvent(mut ie) => {
-                if let InputEvent::Mouse(me) = &ie
-                    && me.type_ == MouseEventType::PointerPos
+            SketchBoardInput::InputEvent(InputEvent::Mouse(event)) => {
+                self.handle_mouse_input(event, sender)
+            }
+            SketchBoardInput::InputEvent(InputEvent::Key(event)) => {
+                let active_tool_result = if event.key == Key::Escape
+                    && self.active_tool_type() == Tools::Pointer
+                    && self.pointer_tool.borrow().selected_index().is_some()
                 {
-                    // before handle_event_mouse_input rewrites pos to image coordinates
-                    self.last_pointer_pos = Some(me.screen_pos);
-                }
-                if matches!(ie, InputEvent::Mouse(_)) {
-                    // changes pos to local coords
-                    ie.handle_event_mouse_input(&self.renderer);
-
-                    let skip_default_mouse_handling = if let InputEvent::Mouse(me) = &ie {
-                        // Alt+Scroll changes the layer of the selection instead of panning
-                        me.type_ == MouseEventType::Scroll
-                            && self.active_tool_type() == Tools::Pointer
-                            && me.modifier.contains(ModifierType::ALT_MASK)
-                    } else {
-                        false
-                    };
-
-                    // handle right click and other things
-                    if !skip_default_mouse_handling {
-                        ie.handle_mouse_event(&self.renderer);
-                    }
-                    // change cursor if we are hovering over a drawable
-                    if let InputEvent::Mouse(me) = ie
-                        && let MouseEventType::PointerPos = me.type_
-                        && me.modifier == ModifierType::empty()
-                    {
-                        self.update_mouse_cursor(me.pos);
-                    }
-                }
-
-                if let InputEvent::Key(ke) = ie {
-                    let active_tool_result = if ke.key == Key::Escape
-                        && self.active_tool_type() == Tools::Pointer
-                        && self.pointer_tool.borrow().selected_index().is_some()
-                    {
-                        self.deselect(&sender);
-                        self.renderer.set_hidden_drawable_index(None);
-                        self.emit_shape_dimensions(&sender, self.current_output_dimensions());
-                        ToolUpdateResult::Redraw
-                    } else {
-                        self.active_tool
-                            .borrow_mut()
-                            .handle_event(ToolEvent::Input(ie.clone()))
-                    };
-
-                    match active_tool_result {
-                        ToolUpdateResult::StopPropagation
-                        | ToolUpdateResult::RedrawAndStopPropagation => active_tool_result,
-                        ToolUpdateResult::Unmodified => {
-                            if let Some(command) =
-                                self.shortcut_registry.get_command_for_key_event(&ke)
-                            {
-                                self.dispatch_key_shortcut_command(
-                                    command,
-                                    sender,
-                                    active_tool_result,
-                                )
-                            } else {
-                                active_tool_result
-                            }
-                        }
-                        _ => active_tool_result,
-                    }
-                } else if let InputEvent::Mouse(me) = ie {
-                    self.handle_pointer_tool_click(&me, &sender.clone())
+                    self.deselect(&sender);
+                    self.renderer.set_hidden_drawable_index(None);
+                    self.emit_shape_dimensions(&sender, self.current_output_dimensions());
+                    ToolUpdateResult::Redraw
                 } else {
-                    if let InputEvent::Mouse(me) = &ie
-                        && matches!(me.type_, MouseEventType::Click | MouseEventType::BeginDrag)
-                    {
-                        self.renderer.grab_focus();
-                    }
-
-                    ie.handle_event_mouse_input(&self.renderer);
-
-                    // other things like input for text tool
                     self.active_tool
                         .borrow_mut()
-                        .handle_event(ToolEvent::Input(ie.clone()))
+                        .handle_event(ToolEvent::Input(InputEvent::Key(event)))
+                };
+                if matches!(active_tool_result, ToolUpdateResult::Unmodified)
+                    && let Some(command) = self.shortcut_registry.get_command_for_key_event(&event)
+                {
+                    self.dispatch_shortcut_command(command, sender, None)
+                } else {
+                    active_tool_result
                 }
             }
-            SketchBoardInput::PinchStart => {
-                self.pinch_last_scale = 1.0;
+            SketchBoardInput::InputEvent(event) => self
+                .active_tool
+                .borrow_mut()
+                .handle_event(ToolEvent::Input(event)),
+            SketchBoardInput::ClickShortcut(action, pos) => {
+                self.renderer.grab_focus();
+                self.dispatch_pointer_action(action, sender, Some(pos))
+            }
+            SketchBoardInput::PinchStart(modifiers) => {
+                self.pinch_gesture = PinchGesture::begin(
+                    self.shortcut_registry
+                        .get_pointer_action(PointerTrigger::PinchIn, modifiers),
+                    self.shortcut_registry
+                        .get_pointer_action(PointerTrigger::PinchOut, modifiers),
+                );
                 ToolUpdateResult::Unmodified
             }
-            SketchBoardInput::PinchScale(scale) => {
-                if scale.is_finite() && scale > 0.0 && self.pinch_last_scale > 0.0 {
-                    let factor = scale / self.pinch_last_scale;
-                    if factor.is_finite() && factor > 0.0 {
-                        self.renderer.set_pointer_offset_center();
-                        self.renderer.set_zoom_scale(factor);
-                        self.renderer.request_render(&[]);
-                    }
-                    self.pinch_last_scale = scale;
+            SketchBoardInput::PinchScale(scale) => match self.pinch_gesture.update(scale) {
+                Some(PinchUpdate::Shortcut(action)) => {
+                    self.dispatch_pointer_action(action, sender, None)
                 }
-                ToolUpdateResult::Unmodified
-            }
+                Some(PinchUpdate::Scale(factor)) => {
+                    self.renderer.set_pointer_offset_center();
+                    self.renderer.set_zoom_scale(factor);
+                    self.renderer.request_render(&[]);
+                    ToolUpdateResult::Unmodified
+                }
+                None => ToolUpdateResult::Unmodified,
+            },
             SketchBoardInput::PinchEnd => {
-                self.pinch_last_scale = 1.0;
+                self.pinch_gesture = PinchGesture::default();
                 ToolUpdateResult::Unmodified
             }
             SketchBoardInput::NudgeSelection(delta) => {
@@ -2276,7 +2276,7 @@ impl Component for SketchBoard {
             style_scope: None,
             tool_styles: HashMap::new(),
             pointer_layer_scroll_accumulator: 0.0,
-            pinch_last_scale: 1.0,
+            pinch_gesture: PinchGesture::default(),
             pointer_tool,
             text_tool,
             return_to_pointer_after_text_commit: false,

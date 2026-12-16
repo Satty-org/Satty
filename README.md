@@ -188,6 +188,7 @@ fill = true
 
 Mouse:
 
+- <kbd>Wheel</kbd>: Pan by default; mouse wheel shortcuts are configurable <sup>NEXTRELEASE</sup>
 - <kbd>Ctrl+Wheel</kbd>: Zoom in/out <sup>0.22.0</sup>
 - <kbd>Middle</kbd>: Pan
 
@@ -258,11 +259,35 @@ Shortcuts can be overwritten in the config by
 "BINDING" = "TOOL-OR-COMMAND"
 ```
 
-Where `BINDING` follows the GTK syntax. This means modifiers are enclosed in angle brackets (e.g., `<mod>`) and keys are specified by name (for example, `-` must be written as `minus`).
+For keyboard shortcuts, `BINDING` follows the GTK syntax. This means modifiers are enclosed in angle brackets (e.g., `<mod>`) and keys are specified by name (for example, `-` must be written as `minus`).
 
 Pressing any unbound key will print its name to the console.
 
 Setting a binding to `"none"` will unbind it.
+
+#### Pointer Shortcuts <sup>NEXTRELEASE</sup>
+
+In `[keybinds]`, pointer shortcuts on the canvas use the same tools and commands as keyboard shortcuts. Prefix a trigger with GTK modifiers such as `<Control>` or `<Shift><Alt>`. Only the exact modifier combination matches.
+
+| Trigger | Input |
+| --- | --- |
+| `scroll-up`, `scroll-down`, `scroll-left`, `scroll-right` | Mouse wheel. A diagonal event uses its dominant direction. This does not apply to touchpad two-finger scrolling. |
+| `left-click`, `middle-click`, `right-click` | Button press. Add `:N` to match the Nth press in a multi-click sequence. Earlier presses still run their usual behavior or their own bindings. |
+| `pinch-in`, `pinch-out` | Pinch with two fingers together or apart. At most one command fires per gesture, once its direction is clear. If only one direction is bound, pinching the other way still zooms after the direction is established. |
+
+For example:
+
+```toml
+[keybinds]
+scroll-up = "zoom:1"
+scroll-down = "zoom:-1"
+"<Control>scroll-up" = "pan-up"
+right-click = "save-to-clipboard"
+"<Shift>left-click:3" = "toggle-toolbars"
+pinch-in = "scale:0"
+```
+
+Omit a binding to keep its usual behavior, or set it to `"none"` to consume that input without running a command. An explicit right-click binding overrides `actions-on-right-click` for the matching press. To move that action list to a different shortcut, bind it to `run-actions-on-right-click` and set `right-click = "none"` if you also want to suppress plain right click.
 
 #### Keyboard Layouts <sup>0.23.0</sup>
 
