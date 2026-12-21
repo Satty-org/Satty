@@ -19,6 +19,20 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 
 ### Fixed
 
+### Contributors
+
+Thanks to everyone who contributed to this release:
+
+## 0.23.1
+
+### Breaking changes
+
+### Added
+
+### Changed
+
+### Fixed
+
 - No longer panics when opening images at >5x zoom level. [#849]
 
 ### Contributors
