@@ -39,6 +39,8 @@ Thanks to everyone who contributed to this release:
 
 Thanks to everyone who contributed to this release:
 
+- Luan Nico ([@luanpotter](https://github.com/luanpotter))
+
 ## 0.23.0
 
 ### Breaking changes
