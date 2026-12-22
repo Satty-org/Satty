@@ -13,6 +13,9 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 
 ### Breaking changes
 
+The select tool is not selected automatically anymore when clicking on a shape with another tool selected.
+In order to select something you need to be using the select tool first. 
+
 ### Added
 
 ### Changed
