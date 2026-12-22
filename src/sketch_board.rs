@@ -1202,27 +1202,6 @@ impl SketchBoard {
                     _ => tool_result,
                 }
             }
-        } else if me.type_ == MouseEventType::Click && me.n_pressed == 1 {
-            if !me.modifier.contains(ModifierType::CONTROL_MASK)
-                && !self.renderer.hit_test(me.pos).is_empty()
-            {
-                // temporarily switch to pointer tool
-                let previous_tool = self.active_tool_type();
-                self.handle_toolbar_event(
-                    ToolbarEvent::ToolSelected(Tools::Pointer),
-                    sender.clone(),
-                );
-                sender
-                    .output_sender()
-                    .emit(SketchBoardOutput::ToolSwitchShortcut(Tools::Pointer));
-                self.temporary_pointer_previous_tool = Some(previous_tool);
-                ToolUpdateResult::Redraw
-            } else {
-                // otherwise pass to tool
-                self.active_tool
-                    .borrow_mut()
-                    .handle_event(ToolEvent::Input(InputEvent::Mouse(*me)))
-            }
         } else {
             // otherwise pass to tool
             self.active_tool
@@ -1765,7 +1744,7 @@ impl SketchBoard {
     }
 
     fn update_mouse_cursor(&self, pos: Vec2D) {
-        if !self.renderer.hit_test(pos).is_empty() {
+        if self.active_tool_type() == Tools::Pointer && !self.renderer.hit_test(pos).is_empty() {
             let cursor = self.pointer_tool.borrow().get_cursor("grab");
             self.renderer.set_cursor(cursor.as_ref());
         } else {
