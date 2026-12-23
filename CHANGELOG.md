@@ -7,7 +7,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com),
 and this project adheres to [Semantic Versioning](https://semver.org).
 
-Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link target at the end of the changelog of the next release.
+Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link target at the end of the changelog of the next release. Also, if this is your first PR since the last release, please add your github details in the contributors section.
 
 ## NEXTRELEASE
 
