@@ -16,6 +16,7 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 ### Added
 
 - `transparency-checkerboard` option in `[general]` to hide the checkerboard behind transparent pixels. [#853]
+- respect exif orientation [#794]
 
 ### Changed
 
@@ -26,6 +27,7 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 Thanks to everyone who contributed to this release:
 
 - [@sand4rt](https://github.com/sand4rt)
+- René D. Obermüller ([@RobertMueller2](https://github.com/RobertMueller2))
 
 ## 0.23.1
 
@@ -211,6 +213,7 @@ Thanks to everyone who contributed to this release:
 [#783]: https://github.com/Satty-org/Satty/pull/783
 [#785]: https://github.com/Satty-org/Satty/pull/785
 [#787]: https://github.com/Satty-org/Satty/pull/787
+[#794]: https://github.com/Satty-org/Satty/pull/794
 [#795]: https://github.com/Satty-org/Satty/pull/795
 [#799]: https://github.com/Satty-org/Satty/pull/799
 [#801]: https://github.com/Satty-org/Satty/pull/801
