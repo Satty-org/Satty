@@ -4,18 +4,30 @@
 use crate::START_TIME;
 use crate::configuration::{APP_CONFIG, Input};
 use crate::logging::{LogLevel, log};
-use crate::{generate_profile_output, image_loading};
+use crate::generate_profile_output;
 use anyhow::{Context, Result, anyhow};
 use relm4::gtk::gdk_pixbuf::{Colorspace, Pixbuf, PixbufLoader};
 use relm4::gtk::glib::Bytes;
 use relm4::gtk::prelude::*;
-use std::io::Read;
+use std::io::{Cursor, Read};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::{fs, io};
+use image::metadata::Orientation;
+use image::{DynamicImage, ImageDecoder, ImageReader};
 
 /// Mime types the fallback decoder supports on top of the gdk-pixbuf formats.
 pub const FALLBACK_MIME_TYPES: &[&str] = &["image/webp"];
+
+pub fn rgba_image_from_bytes(bytes: &[u8]) -> Result<image::RgbaImage> {
+    let mut decoder = ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()?
+        .into_decoder()?;
+    let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
+    let mut image = DynamicImage::from_decoder(decoder)?;
+    image.apply_orientation(orientation);
+    Ok(image.to_rgba8())
+}
 
 pub fn pixbuf_from_file(path: &Path) -> Result<Pixbuf> {
     let bytes = fs::read(path).with_context(|| format!("couldn't read file {}", path.display()))?;
@@ -26,8 +38,9 @@ pub fn pixbuf_from_bytes(bytes: &[u8]) -> Result<Pixbuf> {
     gdk_pixbuf_from_bytes(bytes).or_else(|error| {
         // on a double failure report the gdk-pixbuf error, it covers far
         // more formats than the fallback
-        let image = image::load_from_memory(bytes).map_err(|_| error)?;
-        Ok(pixbuf_from_rgba_image(image.into_rgba8()))
+        log("attempt image load via image crate fallback", LogLevel::Trace);
+        let image = rgba_image_from_bytes(bytes).map_err(|_| error)?;
+        Ok(pixbuf_from_rgba_image(image))
     })
 }
 
@@ -67,7 +80,7 @@ pub(crate) fn load_image() -> Result<Pixbuf> {
         Some(Input::Stdin) => {
             let mut buf = Vec::<u8>::new();
             io::stdin().lock().read_to_end(&mut buf)?;
-            image_loading::pixbuf_from_bytes(&buf).context("couldn't load image from stdin")?
+            pixbuf_from_bytes(&buf).context("couldn't load image from stdin")?
         }
         Some(Input::ClipboardCommand(paste_command)) => {
             let mut buf = Vec::<u8>::new();
@@ -79,11 +92,11 @@ pub(crate) fn load_image() -> Result<Pixbuf> {
                 .spawn()?;
 
             child.stdout.take().unwrap().read_to_end(&mut buf)?;
-            image_loading::pixbuf_from_bytes(&buf)
+            pixbuf_from_bytes(&buf)
                 .context(format!("couldn't load image from {:?}", paste_command))?
         }
         Some(Input::File(input_filename)) => {
-            image_loading::pixbuf_from_file(Path::new(input_filename))
+            pixbuf_from_file(Path::new(input_filename))
                 .context("couldn't load image")?
         }
         None => {
