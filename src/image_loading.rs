@@ -56,7 +56,7 @@ fn pixbuf_from_rgba_image(image: image::RgbaImage) -> Pixbuf {
     )
 }
 
-pub(crate) fn load_image() -> Result<Pixbuf> {
+pub(crate) fn load_image() -> Result<Option<Pixbuf>> {
     // load app config
     let config = APP_CONFIG.read();
 
@@ -66,7 +66,11 @@ pub(crate) fn load_image() -> Result<Pixbuf> {
         Some(Input::Stdin) => {
             let mut buf = Vec::<u8>::new();
             io::stdin().lock().read_to_end(&mut buf)?;
-            image_loading::pixbuf_from_bytes(&buf).context("couldn't load image from stdin")?
+            if buf.is_empty() {
+                log("no image received on stdin, exiting", LogLevel::Error);
+                return Ok(None);
+            }
+            pixbuf_from_bytes(&buf).context("couldn't load image from stdin")?
         }
         Some(Input::ClipboardCommand(paste_command)) => {
             let mut buf = Vec::<u8>::new();
@@ -90,7 +94,7 @@ pub(crate) fn load_image() -> Result<Pixbuf> {
         }
     };
     generate_profile_output!("image loaded");
-    Ok(image)
+    Ok(Some(image))
 }
 
 #[cfg(test)]
