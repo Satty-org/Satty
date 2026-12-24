@@ -16,6 +16,7 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 ### Added
 
 - `transparency-checkerboard` option in `[general]` to hide the checkerboard behind transparent pixels. [#853]
+- Gradients for line, arrow, rectangle and ellipse: `gradient` in `[style]` and per tool, and a gradient editor in the style toolbar. [#851]
 
 ### Changed
 
@@ -26,6 +27,7 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 Thanks to everyone who contributed to this release:
 
 - [@sand4rt](https://github.com/sand4rt)
+- [@DCaioP](https://github.com/DCaioP)
 
 ## 0.23.1
 
@@ -229,6 +231,7 @@ Thanks to everyone who contributed to this release:
 [#830]: https://github.com/Satty-org/Satty/pull/830
 [#833]: https://github.com/Satty-org/Satty/pull/833
 [#849]: https://github.com/Satty-org/Satty/pull/849
+[#851]: https://github.com/Satty-org/Satty/pull/851
 [#853]: https://github.com/Satty-org/Satty/pull/853
 
 <!-- --8<-- [end:changelog] -->

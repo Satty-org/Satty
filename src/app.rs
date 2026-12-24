@@ -5,7 +5,7 @@ use crate::math::Vec2D;
 use crate::sketch_board::{
     SketchBoard, SketchBoardInput, SketchBoardOutput, pixbuf_from_drop_value,
 };
-use crate::style::{Color, Size, StyleScope};
+use crate::style::{Color, Gradient, Size, StyleScope};
 use crate::tools::Tools;
 use crate::ui::toolbars::{
     StyleToolbar, StyleToolbarInput, ToolbarEvent, ToolsToolbar, ToolsToolbarInput,
@@ -50,6 +50,7 @@ pub enum AppInput {
     ToolSwitchShortcut(Tools),
     ColorSwitchShortcut(u64),
     SetColor(Color),
+    SetGradient(Option<Gradient>),
     SetSize(Size),
     SetSizePresets([Size; 3]),
     SetStyleScope(StyleScope),
@@ -292,6 +293,11 @@ impl Component for App {
                     .sender()
                     .emit(StyleToolbarInput::SetColor(color));
             }
+            AppInput::SetGradient(gradient) => {
+                self.style_toolbar
+                    .sender()
+                    .emit(StyleToolbarInput::SetGradient(gradient));
+            }
             AppInput::SetFill(fill_enabled) => {
                 self.style_toolbar
                     .sender()
@@ -398,6 +404,7 @@ impl Component for App {
                         AppInput::ColorSwitchShortcut(index)
                     }
                     SketchBoardOutput::SetColor(color) => AppInput::SetColor(color),
+                    SketchBoardOutput::SetGradient(gradient) => AppInput::SetGradient(gradient),
                     SketchBoardOutput::SetFill(fill_enabled) => AppInput::SetFill(fill_enabled),
                     SketchBoardOutput::SetRoundCaps(round_caps_enabled) => {
                         AppInput::SetRoundCaps(round_caps_enabled)
