@@ -306,6 +306,10 @@ pub trait Drawable: DrawableClone + Debug + AsAny {
     fn get_style(&self) -> Option<&Style> {
         None
     }
+    /// Whether it is painted with the gradient of its style.
+    fn supports_gradient(&self) -> bool {
+        false
+    }
     fn set_style(&mut self, style: Style) {
         let _ = style;
     }
@@ -535,6 +539,20 @@ impl Tools {
     /// Whether the tool can have a style of its own.
     pub fn has_own_style(self) -> bool {
         !matches!(self, Tools::Pointer | Tools::Crop)
+    }
+
+    /// Whether the tool paints with the gradient of its style.
+    pub fn supports_gradient(self) -> bool {
+        matches!(
+            self,
+            Tools::Line | Tools::Arrow | Tools::Rectangle | Tools::Ellipse
+        )
+    }
+
+    /// Whether the gradient can be chosen while the tool is active. Pointer and
+    /// crop have no style of their own, with them the shared style is changed.
+    pub fn offers_gradient(self) -> bool {
+        self.supports_gradient() || !self.has_own_style()
     }
 }
 

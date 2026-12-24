@@ -539,7 +539,7 @@ impl StyleToolbar {
     fn scope_tooltip(&self, hint: &str, field: StyleField) -> String {
         let name = field.name();
         match self.scope {
-            StyleScope::Selection => format!("{hint}\nselected annotation"),
+            StyleScope::Selection { .. } => format!("{hint}\nselected annotation"),
             // no own style hint if tool cannot have own style
             StyleScope::Tool(tool, _) if !tool.has_own_style() => hint.to_string(),
             StyleScope::Tool(_, own) if own.contains(field) => format!("{hint}\nown {name}"),
@@ -555,7 +555,7 @@ impl StyleToolbar {
                 StyleScope::Tool(tool, own) => {
                     tool.has_own_style() && own.contains(indicator.field())
                 }
-                StyleScope::Selection => false,
+                StyleScope::Selection { .. } => false,
             };
             image.set_visible(
                 own && match indicator {
@@ -648,7 +648,7 @@ impl Component for StyleToolbar {
             add_css_class: "toolbar-bottom",
             // changes apply to the drawable selected with the pointer only
             #[watch]
-            set_class_active: ("styling-selection", model.scope == StyleScope::Selection),
+            set_class_active: ("styling-selection", matches!(model.scope, StyleScope::Selection { .. })),
 
             #[watch]
             set_visible: model.visible,
@@ -677,9 +677,14 @@ impl Component for StyleToolbar {
 
                 connect_clicked => StyleToolbarInput::ShowColorDialog,
             },
-            gtk::Separator {},
+            gtk::Separator {
+                #[watch]
+                set_visible: model.scope.offers_gradient(),
+            },
             #[name(gradient_button)]
             gtk::ToggleButton {
+                #[watch]
+                set_visible: model.scope.offers_gradient(),
                 set_focusable: false,
                 set_hexpand: false,
 
@@ -958,6 +963,9 @@ impl Component for StyleToolbar {
             }
             StyleToolbarInput::SetStyleScope(scope) => {
                 self.scope = scope;
+                if !scope.offers_gradient() {
+                    self.gradient_editor.close();
+                }
                 self.size_spin_button.set_tooltip_text(Some(
                     &self.scope_tooltip(&self.size_spin_hint, StyleField::Size),
                 ));

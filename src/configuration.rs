@@ -405,7 +405,13 @@ impl Configuration {
                 }
             };
             match StyleFile::deserialize(value) {
-                Ok(tool_style) => {
+                Ok(mut tool_style) => {
+                    // dropped, or it would give the tool a color of its own
+                    if !tool.supports_gradient() && tool_style.gradient.take().is_some() {
+                        log_config_error(format!(
+                            "Ignoring gradient in config [style.{key}]: the tool does not support gradients"
+                        ));
+                    }
                     for nested in tool_style.tools.keys() {
                         log_config_error(format!(
                             "Unknown field in config [style.{key}]: {nested}"
@@ -474,6 +480,12 @@ impl Configuration {
                     gradient.len()
                 ));
             }
+        }
+        // not for the shared style, its color is used by the tools without gradients
+        for tool in self.tools_with_unused_color() {
+            log_config_error(format!(
+                "Color in config [style] for {tool} has no effect, its gradient is used instead"
+            ));
         }
 
         // overwrite with all specified values from command line
@@ -718,6 +730,21 @@ impl Configuration {
         own
     }
 
+    /// The tools with both a color and a gradient of their own. An empty or
+    /// invalid gradient does not count, the color is used then.
+    fn tools_with_unused_color(&self) -> impl Iterator<Item = Tools> {
+        self.tool_styles
+            .iter()
+            .filter(|(_, style)| {
+                style.color.is_some()
+                    && style
+                        .gradient
+                        .as_ref()
+                        .is_some_and(|stops| self.resolve_gradient(stops).is_some())
+            })
+            .map(|(tool, _)| *tool)
+    }
+
     /// Stops without a position are spread evenly by their place in the list.
     fn resolve_gradient(&self, stops: &[GradientStopSpec]) -> Option<Gradient> {
         let last = stops.len().saturating_sub(1).max(1) as f32;
@@ -778,6 +805,7 @@ impl Configuration {
         let has_own_color =
             tool_style.is_some_and(|s| s.color.is_some()) || tool.and_then(builtin_color).is_some();
         let gradient = match tool_style.and_then(|s| s.gradient.as_ref()) {
+            _ if tool.is_some_and(|t| !t.offers_gradient()) => None,
             Some(stops) => self.resolve_gradient(stops),
             None if has_own_color => None,
             None => shared
@@ -1319,10 +1347,58 @@ mod tests {
                 .contains(StyleField::Color)
         );
 
+        // a tool without gradients does not take the shared gradient
+        assert_eq!(config.style_for(Tools::Pen).gradient, None);
         // an empty list switches the shared gradient off
         assert_eq!(config.style_for(Tools::Ellipse).gradient, None);
         // a tool with its own color does not take the shared gradient
         assert_eq!(config.style_for(Tools::Rectangle).gradient, None);
+    }
+
+    #[test]
+    fn gradient_ignored_for_unsupported_tool() {
+        let config = config_with_style(
+            r##"
+            [marker]
+            gradient = [1, 2]
+            "##,
+        );
+
+        assert_eq!(config.style_for(Tools::Marker).gradient, None);
+        // the color is still shared
+        assert!(
+            !config
+                .own_style_fields(Tools::Marker)
+                .contains(StyleField::Color)
+        );
+    }
+
+    #[test]
+    fn color_unused_with_gradient() {
+        let config = config_with_style(
+            r##"
+            color = 1
+            gradient = [1, 2]
+
+            [arrow]
+            color = 1
+            gradient = [1, 2]
+
+            [line]
+            gradient = [1, 2]
+
+            [ellipse]
+            color = 1
+            gradient = []
+
+            [rectangle]
+            color = 1
+            gradient = [1]
+            "##,
+        );
+
+        let tools: Vec<Tools> = config.tools_with_unused_color().collect();
+        assert_eq!(tools, [Tools::Arrow]);
     }
 
     #[test]

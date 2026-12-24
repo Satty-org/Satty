@@ -180,6 +180,10 @@ impl Drawable for Arrow {
         Some(&self.style)
     }
 
+    fn supports_gradient(&self) -> bool {
+        true
+    }
+
     fn set_style(&mut self, style: Style) {
         self.style = style;
     }
