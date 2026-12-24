@@ -68,6 +68,7 @@ brush-smooth-history-size = 10
 
 # Actions to trigger on right click (order is important)
 # [possible values: save-to-clipboard, save-to-file, save-to-file-as, copy-filepath-to-clipboard, exit]
+# A matching [keybinds] binding takes precedence (NEXTRELEASE).
 actions-on-right-click = []
 # Actions to trigger on Enter key (order is important)
 # [possible values: save-to-clipboard, save-to-file, save-to-file-as, copy-filepath-to-clipboard, exit]
@@ -198,11 +199,24 @@ fill = true
 # [style.rectangle]
 # corner-radius = 0
 
-# Generic keyboard shortcuts (0.23.0)
+# Generic shortcuts (0.23.0)
 [keybinds]
 # "<Control>q" = "run-actions-on-escape" # additionally to Escape
 # "i" = "none" # unbind "i" default for line
 # "l" = "line"
+
+# Pointer shortcuts on the canvas (NEXTRELEASE). Omit a binding to keep its
+# default behavior, or use "none" to disable that trigger and modifier combination.
+# Wheel: scroll-up/down/left/right. Touchpad two-finger scrolling is unchanged.
+# scroll-up = "zoom:1"
+# scroll-down = "zoom:-1"
+# "<Control>scroll-up" = "pan-up"
+# Button presses: left-click, middle-click, right-click, with optional :N for multi-click.
+# right-click = "save-to-clipboard"
+# "<Shift>left-click:3" = "toggle-toolbars"
+# "<Control>right-click" = "run-actions-on-right-click"
+# Pinch gestures: pinch-in, pinch-out. A binding runs once per gesture.
+# pinch-in = "scale:0"
 
 # Global
 "<Shift><Control>d" = "open-gtk-inspector"
