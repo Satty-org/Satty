@@ -104,7 +104,7 @@ transparency-checkerboard = true
 [style]
 # 1-based index into the color palette or a color in RRGGBBAA format like "#f0932bff"
 color = 1
-# Gradient painted instead of the color by line, arrow, rectangle and ellipse (NEXTRELEASE)
+# experimental feature (NEXTRELEASE): Gradient painted instead of the color by line, arrow, rectangle and ellipse
 # A list of 2 to 8 stops from the start to the end of lines and arrows, from left to right for the others.
 # A stop is a color like above, or a table with color and position (0 to 1); stops without position are spread evenly.
 # It belongs to the color: a tool with its own color needs its own gradient, and choosing a color in the toolbar switches it off.

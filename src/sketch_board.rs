@@ -385,7 +385,12 @@ impl SketchBoard {
     fn effective_style(&mut self, tool: Tools) -> Style {
         let shared = self.shared_style;
         let tool_style = self.tool_style(tool);
-        tool_style.style.merged_with(&shared, tool_style.own)
+        let mut style = tool_style.style.merged_with(&shared, tool_style.own);
+        if !tool.offers_gradient() {
+            // the toolbar shows the color the tool paints with
+            style.gradient = None;
+        }
+        style
     }
 
     /// Whether style changes go to the drawable selected with the pointer.
@@ -423,20 +428,28 @@ impl SketchBoard {
 
     /// The style of the drawable selected with the pointer, if it has one.
     fn selection_style(&self) -> Option<Style> {
+        self.styled_selection()?.get_style().copied()
+    }
+
+    /// The drawable selected with the pointer, if it has a style.
+    fn styled_selection(&self) -> Option<Box<dyn crate::tools::Drawable>> {
         if !self.styling_selection() {
             return None;
         }
         let index = self.pointer_tool.borrow().selected_index()?;
         let drawable = self.renderer.get_drawable_clone(index)?;
-        drawable.get_style().copied()
+        drawable.get_style().is_some().then_some(drawable)
     }
 
     /// Tells the style toolbar what its changes apply to, if that changed; a
     /// new selection also brings its style to the toolbar.
     fn emit_style_scope(&mut self, sender: &ComponentSender<Self>) {
-        let selection_style = self.selection_style();
-        let scope = if selection_style.is_some() {
-            StyleScope::Selection
+        let selection = self.styled_selection();
+        let selection_style = selection.as_ref().and_then(|d| d.get_style().copied());
+        let scope = if let Some(drawable) = &selection {
+            StyleScope::Selection {
+                supports_gradient: drawable.supports_gradient(),
+            }
         } else {
             let tool = self.active_tool_type();
             StyleScope::Tool(tool, self.tool_style(tool).own)

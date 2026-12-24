@@ -60,7 +60,16 @@ pub enum StyleScope {
     /// the active tool, with the fields it has itself
     Tool(Tools, StyleFields),
     /// the drawable selected with the pointer
-    Selection,
+    Selection { supports_gradient: bool },
+}
+
+impl StyleScope {
+    pub fn offers_gradient(self) -> bool {
+        match self {
+            StyleScope::Tool(tool, _) => tool.offers_gradient(),
+            StyleScope::Selection { supports_gradient } => supports_gradient,
+        }
+    }
 }
 
 /// The fields a tool has itself, the others come from the shared style.
