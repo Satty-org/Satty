@@ -137,7 +137,7 @@ fn main() -> Result<()> {
 
     let pixbuf = if fatal_error_message.is_none() {
         match image_loading::load_image() {
-            Ok(image) => Some(image),
+            Ok(image) => image,
             Err(e) => {
                 fatal_error_message = Some(format!("Error: {}", e));
                 None

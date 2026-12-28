@@ -16,6 +16,7 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 ### Added
 
 - `transparency-checkerboard` option in `[general]` to hide the checkerboard behind transparent pixels. [#853]
+- empty pipe no longer results in a fatal error message box [#862]
 
 ### Changed
 
@@ -26,6 +27,7 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 Thanks to everyone who contributed to this release:
 
 - [@sand4rt](https://github.com/sand4rt)
+- René D. Obermüller ([@RobertMueller2](https://github.com/RobertMueller2))
 
 ## 0.23.1
 
@@ -230,5 +232,6 @@ Thanks to everyone who contributed to this release:
 [#833]: https://github.com/Satty-org/Satty/pull/833
 [#849]: https://github.com/Satty-org/Satty/pull/849
 [#853]: https://github.com/Satty-org/Satty/pull/853
+[#862]: https://github.com/Satty-org/Satty/pull/862
 
 <!-- --8<-- [end:changelog] -->
