@@ -274,7 +274,7 @@ impl Drawable for Crop {
         &self,
         canvas: &mut femtovg::Canvas<femtovg::renderer::OpenGl>,
         _font: femtovg::FontId,
-        bounds: (Vec2D, Vec2D),
+        _bounds: (Vec2D, Vec2D),
     ) -> Result<()> {
         self.scale
             .set(canvas.transform().average_scale().max(f32::EPSILON));
@@ -287,11 +287,13 @@ impl Drawable for Crop {
         ))
         .with_fill_rule(femtovg::FillRule::EvenOdd);
 
-        let (img_tl, img_br) = bounds;
-        // increase it a bit as otherwise subpixel of the image will still be visible
-        let shadow_tl = (img_tl).min(self.top_left) - 1.0;
-        let shadow_br = (img_br).max(self.top_left + self.size);
-        let shadow_size = shadow_br - shadow_tl + 2.0;
+        // cover the whole visible canvas, as annotations can be outside of the image
+        let to_image = canvas.transform().inverse();
+        let (left, top) = to_image.transform_point(0.0, 0.0);
+        let (right, bottom) =
+            to_image.transform_point(canvas.width() as f32, canvas.height() as f32);
+        let shadow_tl = Vec2D::new(left, top);
+        let shadow_size = Vec2D::new(right, bottom) - shadow_tl;
         let mut shadow_path = Path::new();
         // the outer rectangle of the shadow
         shadow_path.rect(shadow_tl.x, shadow_tl.y, shadow_size.x, shadow_size.y);
