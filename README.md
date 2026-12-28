@@ -312,6 +312,8 @@ Images can also arrive without selecting the tool first:
 
 Formats are those gdk-pixbuf has a loader for, plus webp.
 
+Exif orientation information is used for pasted images if available. However, exif information can get lost when image data is copied.
+
 ### Tool Modifiers and Keys
 
 Pen, Brush, Highlighter, Line and Arrow:
