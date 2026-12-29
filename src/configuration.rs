@@ -164,14 +164,15 @@ enum FullscreenCompat {
     Mode(Fullscreen),
 }
 
-fn de_fullscreen_mode<'de, D>(d: D) -> Result<Option<Fullscreen>, D::Error>
+// the outer Option is None if it is not configured, the inner if it is false
+fn de_fullscreen_mode<'de, D>(d: D) -> Result<Option<Option<Fullscreen>>, D::Error>
 where
     D: Deserializer<'de>,
 {
     match FullscreenCompat::deserialize(d)? {
-        FullscreenCompat::Bool(true) => Ok(Some(Fullscreen::CurrentScreen)),
-        FullscreenCompat::Bool(false) => Ok(None),
-        FullscreenCompat::Mode(m) => Ok(Some(m)),
+        FullscreenCompat::Bool(true) => Ok(Some(Some(Fullscreen::CurrentScreen))),
+        FullscreenCompat::Bool(false) => Ok(Some(None)),
+        FullscreenCompat::Mode(m) => Ok(Some(Some(m))),
     }
 }
 
@@ -190,7 +191,7 @@ where
 {
     match EarlyExitCompat::deserialize(d)? {
         EarlyExitCompat::Bool(true) => Ok(Some(vec![EarlyExitTriggers::All])),
-        EarlyExitCompat::Bool(false) => Ok(None),
+        EarlyExitCompat::Bool(false) => Ok(Some(vec![])),
         EarlyExitCompat::Triggers(m) => Ok(Some(m)),
     }
 }
@@ -265,13 +266,13 @@ impl From<CommandLineAction> for Action {
 impl Configuration {
     pub fn load() {
         // parse commandline options and exit if error
-        let command_line = match CommandLine::try_parse() {
+        let mut command_line = match CommandLine::try_parse() {
             Ok(cmd) => cmd,
             Err(e) => e.exit(),
         };
 
         // read configuration file and exit on error
-        let files = match ConfigurationFile::try_read(&command_line.config) {
+        let mut files = match ConfigurationFile::try_read(&command_line.config) {
             Ok(c) => c,
             Err(e) => {
                 log_config_error(format!("Error reading given config file: {e}"));
@@ -279,12 +280,38 @@ impl Configuration {
             }
         };
 
+        files.extend(Self::read_set_options(&mut command_line));
+
         APP_CONFIG.write().merge(files, command_line);
+    }
+
+    /// Reads the --set options. Each is a layer of its own, so an invalid one does not affect the others.
+    fn read_set_options(command_line: &mut CommandLine) -> Vec<ConfigurationFile> {
+        let mut files = vec![];
+        let mut output_filename = None;
+        for option in &command_line.set {
+            match ConfigurationFile::from_set_option(option) {
+                Ok(c) => {
+                    if let Some(general) = &c.general
+                        && general.output_filename.is_some()
+                    {
+                        output_filename = general.output_filename.clone();
+                    }
+                    files.push(c);
+                }
+                Err(e) => log_config_error(format!("Invalid --set '{option}': {e}")),
+            }
+        }
+
+        // given for this call, so it is the same as --output-filename, which still wins
+        command_line.output_filename = command_line.output_filename.take().or(output_filename);
+
+        files
     }
 
     fn merge_general(&mut self, general: ConfigurationFileGeneral) {
         if let Some(v) = general.fullscreen {
-            self.fullscreen = Some(v);
+            self.fullscreen = v;
         }
         if let Some(v) = general.resize {
             self.resize = Some(v);
@@ -1186,7 +1213,7 @@ struct FontFile {
 #[serde(rename_all = "kebab-case")]
 struct ConfigurationFileGeneral {
     #[serde(deserialize_with = "de_fullscreen_mode", default)]
-    fullscreen: Option<Fullscreen>,
+    fullscreen: Option<Option<Fullscreen>>,
     resize: Option<Resize>,
     floating_hack: Option<bool>,
     #[serde(deserialize_with = "de_early_exit", default)]
@@ -1269,6 +1296,59 @@ impl ConfigurationFile {
         Ok(files)
     }
 
+    /// Reads the NAME=VALUE of a --set option like a config file with only this value.
+    fn from_set_option(option: &str) -> Result<ConfigurationFile, String> {
+        let mut config = Self::parse_set_option(option)?;
+        if !config.unknown_fields.is_empty() {
+            // not a section, so it can only be an option of [general]
+            let general = Self::parse_set_option(&format!("general.{}", option.trim_start()))?;
+            if general
+                .general
+                .as_ref()
+                .is_some_and(|g| g.unknown_fields.is_empty())
+            {
+                config = general;
+            }
+        }
+        config.warn_unknown_fields();
+
+        Ok(config)
+    }
+
+    fn parse_set_option(option: &str) -> Result<ConfigurationFile, String> {
+        let (name, value) = option
+            .split_once('=')
+            .ok_or("expected NAME=VALUE, e.g. zoom-factor=1.2")?;
+        let value = value.trim();
+
+        match toml::from_str(option) {
+            Ok(config) => Ok(config),
+            // clearly meant to be TOML, so don't hide the mistake
+            Err(e) if value.starts_with(['[', '{', '"', '\'']) => Err(e.message().to_string()),
+            // a string without quotes, may also look like a number, boolean or date
+            Err(_) => {
+                let value = toml::Value::String(value.to_string());
+                toml::from_str(&format!("{name}={value}")).map_err(|e| e.message().to_string())
+            }
+        }
+    }
+
+    fn warn_unknown_fields(&self) {
+        if !self.unknown_fields.is_empty() {
+            Self::warning_unknown_field("", &self.unknown_fields);
+        }
+        if let Some(ref general) = self.general
+            && !general.unknown_fields.is_empty()
+        {
+            Self::warning_unknown_field(".general", &general.unknown_fields);
+        }
+        if let Some(ref color_palette) = self.color_palette
+            && !color_palette.unknown_fields.is_empty()
+        {
+            Self::warning_unknown_field(".color-palette", &color_palette.unknown_fields);
+        }
+    }
+
     fn warning_unknown_field(prefix: &str, unknown_fields: &HashMap<String, toml::Value>) {
         for key in unknown_fields.keys() {
             log_config_error(format!("Unknown field in config{}: {}", prefix, key));
@@ -1284,20 +1364,7 @@ impl ConfigurationFile {
             LogLevel::Info,
         );
         let config = toml::from_str::<ConfigurationFile>(&fs::read_to_string(path)?)?;
-
-        if !config.unknown_fields.is_empty() {
-            Self::warning_unknown_field("", &config.unknown_fields);
-        }
-        if let Some(ref general) = config.general
-            && !general.unknown_fields.is_empty()
-        {
-            Self::warning_unknown_field(".general", &general.unknown_fields);
-        }
-        if let Some(ref color_palette) = config.color_palette
-            && !color_palette.unknown_fields.is_empty()
-        {
-            Self::warning_unknown_field(".color-palette", &color_palette.unknown_fields);
-        }
+        config.warn_unknown_fields();
 
         Ok(Some(config))
     }
@@ -1553,6 +1620,102 @@ mod tests {
             let tool_style = StyleFile::deserialize(value.clone()).unwrap();
             assert!(tool_style.tools.is_empty(), "[style.{key}]");
         }
+    }
+
+    fn config_with_set(options: &[&str]) -> Configuration {
+        let files = options
+            .iter()
+            .map(|option| ConfigurationFile::from_set_option(option).unwrap())
+            .collect();
+        let mut config = Configuration::default();
+        config.merge(files, CommandLine::parse_from(["satty", "-f", "-"]));
+        config
+    }
+
+    #[test]
+    fn set_option_values() {
+        let config = config_with_set(&[
+            "general.zoom-factor=1.2",
+            "general.copy-command=wl-copy --type image/png",
+            "general.title=2026-12-29",
+            "general.app-id=\"1.10\"",
+            "general.output-filename=1.10",
+            "general.actions-on-enter=[\"save-to-file\", \"exit\"]",
+            "style.line.color=#ff0000",
+            "style.line.size=4",
+            "keybinds.\"<Control>q\"=exit",
+        ]);
+        assert_eq!(config.zoom_factor(), 1.2);
+        assert_eq!(config.copy_command().unwrap(), "wl-copy --type image/png");
+        assert_eq!(config.title().unwrap(), "2026-12-29");
+        assert_eq!(config.app_id().unwrap(), "1.10");
+        assert_eq!(config.output_filename().unwrap(), "1.10");
+        assert_eq!(
+            config.actions_on_enter(),
+            [Action::SaveToFile, Action::Exit]
+        );
+        let line = config.style_for(Tools::Line);
+        assert_eq!(line.color, Color::new(255, 0, 0, 255));
+        assert_eq!(line.size.value(), 4.0);
+        assert_eq!(config.keybinds()["<Control>q"], "exit");
+    }
+
+    #[test]
+    fn set_option_without_general() {
+        let config = config_with_set(&[
+            "zoom-factor=1.2",
+            "title=2026",
+            "actions-on-enter=[\"exit\"]",
+            "resize.mode=smart",
+        ]);
+        assert_eq!(config.zoom_factor(), 1.2);
+        assert_eq!(config.title().unwrap(), "2026");
+        assert_eq!(config.actions_on_enter(), [Action::Exit]);
+        assert_eq!(config.resize(), Some(Resize::Smart));
+
+        for option in ["foo=1", "styel.color=2"] {
+            let file = ConfigurationFile::from_set_option(option).unwrap();
+            assert!(file.general.is_none());
+            assert_eq!(file.unknown_fields.len(), 1);
+        }
+    }
+
+    #[test]
+    fn set_option_false_overrides() {
+        let config = config_with_set(&[
+            "general.early-exit=true",
+            "general.early-exit=false",
+            "general.fullscreen=all",
+            "general.fullscreen=false",
+        ]);
+        assert!(!config.early_exit_copy());
+        assert!(config.fullscreen().is_none());
+    }
+
+    #[test]
+    fn set_output_filename_is_the_command_line_option() {
+        let output_filename = |args: &[&str]| {
+            let args = ["satty", "-f", "-"].iter().chain(args);
+            let mut command_line = CommandLine::parse_from(args);
+            Configuration::read_set_options(&mut command_line);
+            command_line.output_filename
+        };
+        assert_eq!(output_filename(&["--set", "zoom-factor=1.2"]), None);
+        let set_twice = ["--set", "output-filename=a", "--set", "output-filename=b"];
+        assert_eq!(output_filename(&set_twice).unwrap(), "b");
+        let both = ["-o", "a", "--set", "general.output-filename=b"];
+        assert_eq!(output_filename(&both).unwrap(), "a");
+    }
+
+    #[test]
+    fn set_option_errors() {
+        let error = |option| ConfigurationFile::from_set_option(option).err().unwrap();
+        assert!(error("general.auto-copy").contains("NAME=VALUE"));
+        error("general.zoom-factor=abc");
+        error("zoom-factor=abc");
+        error("general.auto-copy=1");
+        error("general.title=[2026]");
+        error("general.actions-on-enter=[exit");
     }
 
     #[test]

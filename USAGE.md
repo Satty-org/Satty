@@ -17,6 +17,9 @@ Modern Screenshot Annotation.
 `-c`, `--config <CONFIG>`
 :   Path to the config file, if specified, this will be an exclusive config. Otherwise, config will be stacked from system and user config using XDG_CONFIG_DIRS/satty/config.toml and XDG_CONFIG_HOME/satty/config.toml
 
+`--set <NAME=VALUE>`
+:   Set a config option, can be repeated (NEXTRELEASE). NAME is the name with its section as in the config file, `general.` can be omitted, e.g. `zoom-factor=1.2` or `style.line.size=4`. VALUE is a TOML value, quotes around strings can be omitted. Overrides the config files, but not the other command line options
+
 `-f`, `--filename <FILENAME>`
 :   Path to input image or `-` to read from stdin. Required unless --from_clipboard is provided
 
