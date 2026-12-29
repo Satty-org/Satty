@@ -81,7 +81,7 @@ flatpak install satty-<version>.flatpak
 
 ## Usage
 
-See [USAGE.md](USAGE.md) for all command line options.
+See [USAGE.md](USAGE.md) for the command line options.
 
 <!-- --8<-- [start:usage] -->
 
@@ -124,6 +124,28 @@ satty -f image.png --set actions-on-enter=save-to-file,exit --set early-exit=cop
 satty -f image.png --set 'copy-command=wl-copy --type image/png'
 ```
 
+Command line options that only duplicate an option of the config file are deprecated and hidden from the help, the man page and the shell completions <sup>NEXTRELEASE</sup>.
+They still work, but log a warning with the replacement, and will be removed in 0.27.0. `--help-all` shows them, too.
+`--output-filename` and `--log-level` stay, as they are often set for a single call.
+
+Most have the same name with `--set`:
+
+| Deprecated option | Replacement |
+| --- | --- |
+| `--initial-tool arrow` | `--set initial-tool=arrow` |
+| `--copy-command wl-copy` | `--set copy-command=wl-copy` |
+| `--resize 800x600` | `--set resize=800x600` |
+| `--fullscreen` | `--set fullscreen=true` |
+| `--early-exit` | `--set early-exit=true` |
+| `--early-exit copy,save` | `--set early-exit=copy,save` |
+| `--zoom-factor 1.2` | `--set zoom-factor=1.2` |
+| `--auto-copy` | `--set auto-copy=true` |
+| `--actions-on-enter save-to-file,exit` | `--set actions-on-enter=save-to-file,exit` |
+| `--corner-radius 8` | `--set style.corner-radius=8` |
+| `--default-fill-shapes` | `--set style.fill=true` |
+| `--font-family Roboto` | `--set font.family=Roboto` |
+| `--font-style Bold` | `--set font.style=Bold` |
+
 <!-- --8<-- [end:config-search] -->
 
 <a id="styles"></a>
@@ -155,7 +177,7 @@ The size means:
 
 Blur, highlight block and blackout are filled by default, i.e. drawn as rectangle instead of ellipse. <sup>experimental</sup>
 
-`annotation-size-factor` in `[general]` or on the command line scales the sizes of the tools using line widths or font sizes once at startup: pen, brush, highlighter, line, arrow, rectangle, ellipse, text and marker.
+`annotation-size-factor` in `[general]` scales the sizes of the tools using line widths or font sizes once at startup: pen, brush, highlighter, line, arrow, rectangle, ellipse, text and marker.
 Other sizes, like block size, blur strength or opacity, are not scaled.
 
 The buttons S, M and L in the toolbar are presets: they set the size to the small, medium or large size of the active tool.

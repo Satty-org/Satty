@@ -11,8 +11,8 @@
                 "assets/usage.gif",
                 "--output-filename",
                 "/tmp/out.png",
-                "--copy-command",
-                "wl-copy"
+                "--set",
+                "copy-command=wl-copy"
             ],
             "problemMatcher": [
                 "$rustc"

@@ -4,7 +4,7 @@ use std::fs;
 use std::io;
 use std::path::PathBuf;
 
-use clap::CommandFactory;
+use clap::{Command, CommandFactory};
 use clap_complete::{Shell, generate_to};
 use clap_complete_fig::Fig;
 use clap_complete_nushell::Nushell;
@@ -15,8 +15,12 @@ use satty_cli::command_line;
 fn main() -> Result<(), io::Error> {
     let out_dir =
         std::path::PathBuf::from(std::env::var_os("OUT_DIR").ok_or(std::io::ErrorKind::NotFound)?);
-    let mut cmd = command_line::CommandLine::command();
-    let cmd2 = cmd.borrow_mut();
+    let cmd = command_line::CommandLine::command();
+    // the completion generators ignore `hide`, so leave out the hidden options
+    let mut completion_cmd = Command::new("satty")
+        .version(env!("CARGO_PKG_VERSION"))
+        .args(cmd.get_arguments().filter(|arg| !arg.is_hide_set()));
+    let cmd2 = completion_cmd.borrow_mut();
     let bin = "satty";
     let completions = if cfg!(feature = "ci-release") {
         PathBuf::from("completions")

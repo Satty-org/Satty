@@ -24,12 +24,14 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 - <kbd>Shift+V</kbd> (`toggle-select-with-any-tool`) or a right-click on the pointer button toggles `select-with-any-tool` at runtime, the button has a filled icon while only the pointer tool selects. [#873]
 - `--set NAME=VALUE` sets any config option on the command line, e.g. `--set zoom-factor=1.2` or `--set style.line.size=4`. [#887]
 - Short forms in the config, also handy with `--set`: `resize = "800x600"` or `"smart"`, lists separated by commas for `early-exit`, `actions-on-enter`, `actions-on-escape` and `actions-on-right-click`, e.g. `early-exit = "copy,save"`, and `aspect-ratios = "16:9,4:3"`. [#888]
+- `--help-all` prints the help including the deprecated command line options. [#889]
 
 ### Changed
 
 - <kbd>Ctrl</kbd>+click on an annotation no longer draws over it, but selects it like a click without <kbd>Ctrl</kbd>, unless `select-with-any-tool` is disabled. This frees the binding for a future multi-select. [#872]
 - Bottom toolbar: the custom color and the gradient follow the palette, a right-click, a long click or the triangle on their buttons opens the color dialog, which had a separate button, or the gradient editor, and the dimensions are at the right end. [#875]
 - The second color shortcut after the palette, selects the gradient instead of the custom color, if the tool or annotation supports it. [#875]
+- Command line options that only duplicate an option of the config file are deprecated and hidden from the help, the man page and the shell completions. They still work, but log a warning, and will be removed in 0.27.0, use `--set` instead. [#889]
 
 ### Fixed
 
@@ -265,5 +267,6 @@ Thanks to everyone who contributed to this release:
 [#886]: https://github.com/Satty-org/Satty/pull/886
 [#887]: https://github.com/Satty-org/Satty/pull/887
 [#888]: https://github.com/Satty-org/Satty/pull/888
+[#889]: https://github.com/Satty-org/Satty/pull/889
 
 <!-- --8<-- [end:changelog] -->

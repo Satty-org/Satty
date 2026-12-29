@@ -73,7 +73,11 @@ If a PR changes Satty's behaviour and where appropriate, please adjust `README.m
 Command line parameters changes
 --
 
+New options belong in the config file, where `--set` makes them available on the command line, too. Please only add a separate command line option for something that makes no sense in the config file, like `--filename`.
+
 Please include anticipated next version in the comment for command line arguments, especially when adding arguments or options. You can use the placeholder `NEXTRELEASE` in `command_line.rs`, `configuration.rs` and `README.md`.
+
+To deprecate a command line option, hide it with `hide = true` and add `Deprecated since NEXTRELEASE. Will be removed in X.Y.Z.` after the first sentence of its comment, so that it is easy to find when it can be removed.
 
 LLM/Generative AI usage
 --

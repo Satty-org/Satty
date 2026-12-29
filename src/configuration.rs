@@ -1,4 +1,5 @@
-use clap::Parser;
+use clap::parser::ValueSource;
+use clap::{ArgAction, ArgMatches, CommandFactory, FromArgMatches};
 use hex_color::HexColor;
 use relm4::SharedState;
 use serde::Deserialize;
@@ -307,13 +308,61 @@ impl From<CommandLineAction> for Action {
     }
 }
 
+/// The hidden options given on the command line, each with its replacement.
+fn deprecated_options(matches: &ArgMatches) -> Vec<(String, String)> {
+    CommandLine::command()
+        .get_arguments()
+        .filter(|arg| {
+            arg.is_hide_set()
+                && matches.value_source(arg.get_id().as_str()) == Some(ValueSource::CommandLine)
+        })
+        .filter_map(|arg| {
+            let option = arg.get_long()?;
+            let name = match option {
+                // reported when they are merged
+                "right-click-copy" | "action-on-enter" => return None,
+                "profile-startup" => return Some((option.into(), "--log-level debug".into())),
+                "primary-highlighter" => {
+                    return Some((option.into(), "the separate highlighter tools".into()));
+                }
+                "corner-radius" => "style.corner-radius".to_string(),
+                "default-fill-shapes" => "style.fill".to_string(),
+                "font-family" => "font.family".to_string(),
+                "font-style" => "font.style".to_string(),
+                // in [general]
+                _ => option.to_string(),
+            };
+            let value = match arg.get_action() {
+                ArgAction::SetTrue => "true",
+                _ => "...",
+            };
+            Some((option.into(), format!("--set {name}={value}")))
+        })
+        .collect()
+}
+
 impl Configuration {
     pub fn load() {
         // parse commandline options and exit if error
-        let mut command_line = match CommandLine::try_parse() {
+        let matches = CommandLine::command().get_matches();
+        let mut command_line = match CommandLine::from_arg_matches(&matches) {
             Ok(cmd) => cmd,
             Err(e) => e.exit(),
         };
+
+        if command_line.help_all {
+            // fails if the output is closed early, e.g. by a pager
+            let _ = CommandLine::command_with_deprecated().print_long_help();
+            std::process::exit(0);
+        }
+
+        // they still work, so don't report them as config errors
+        for (option, replacement) in deprecated_options(&matches) {
+            log(
+                &format!("Deprecated command line option: --{option}, use {replacement} instead"),
+                LogLevel::Warn,
+            );
+        }
 
         // read configuration file and exit on error
         let mut files = match ConfigurationFile::try_read(&command_line.config) {
@@ -1422,6 +1471,7 @@ impl ConfigurationFile {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use clap::Parser;
 
     fn config_with_style(toml: &str) -> Configuration {
         let mut config = Configuration::default();
@@ -1806,6 +1856,97 @@ mod tests {
         error("actions-on-enter=exit,");
         error("early-exit=1");
         assert!(error("aspect-ratios=16x9").contains("16x9"));
+    }
+
+    #[test]
+    fn deprecated_options_have_valid_replacements() {
+        let mut args = vec!["satty".to_string(), "--filename=-".to_string()];
+        for arg in CommandLine::command()
+            .get_arguments()
+            .filter(|a| a.is_hide_set())
+        {
+            let option = arg.get_long().unwrap();
+            let value = arg
+                .get_possible_values()
+                .first()
+                .map(|v| v.get_name().to_string());
+            args.push(match arg.get_action() {
+                ArgAction::SetTrue => format!("--{option}"),
+                _ if option == "resize" => "--resize=1x1".to_string(),
+                _ => format!("--{option}={}", value.as_deref().unwrap_or("1")),
+            });
+        }
+        let deprecated =
+            deprecated_options(&CommandLine::command().try_get_matches_from(args).unwrap());
+        assert_eq!(deprecated.len(), 30);
+
+        for (_, replacement) in deprecated {
+            let Some(option) = replacement.strip_prefix("--set ") else {
+                continue;
+            };
+            // an invalid value is fine, but the name has to be known
+            match ConfigurationFile::from_set_option(option) {
+                Ok(file) => {
+                    assert!(file.unknown_fields.is_empty(), "{option}");
+                    assert!(
+                        file.general.is_none_or(|g| g.unknown_fields.is_empty()),
+                        "{option}"
+                    );
+                    assert!(file.style.is_none_or(|s| s.tools.is_empty()), "{option}");
+                }
+                Err(e) => assert!(!e.contains("unknown field"), "{option}: {e}"),
+            }
+        }
+    }
+
+    #[test]
+    fn hidden_options_tell_since_when_they_are_deprecated() {
+        for arg in CommandLine::command().get_arguments() {
+            let help = arg.get_long_help().or(arg.get_help());
+            let deprecated = help.is_some_and(|h| h.to_string().contains("Deprecated since "));
+            assert_eq!(arg.is_hide_set(), deprecated, "{}", arg.get_id());
+        }
+    }
+
+    #[test]
+    fn help_all_shows_the_hidden_options() {
+        let help = CommandLine::command().render_long_help().to_string();
+        let help_all = CommandLine::command_with_deprecated()
+            .render_long_help()
+            .to_string();
+        let (options, deprecated) = help_all.split_once("Deprecated options:").unwrap();
+        for arg in CommandLine::command().get_arguments() {
+            let option = format!("--{} ", arg.get_long().unwrap());
+            // the long options are aligned, a short one is in front, e.g. "  -c, --config"
+            let shown = |text: &str| {
+                text.lines()
+                    .filter_map(|line| line.get(6..))
+                    .any(|line| format!("{line} ").starts_with(&option))
+            };
+            let hidden = arg.is_hide_set();
+            assert_eq!(shown(&help), !hidden, "{option}");
+            assert_eq!(shown(options), !hidden, "{option}");
+            assert_eq!(shown(deprecated), hidden, "{option}");
+        }
+    }
+
+    #[test]
+    fn help_all_needs_no_image_but_accepts_one() {
+        let parses = |args: &[&str]| CommandLine::command().try_get_matches_from(args).is_ok();
+        assert!(parses(&["satty", "--help-all"]));
+        assert!(parses(&["satty", "-f", "-", "--help-all"]));
+        assert!(parses(&["satty", "--from-clipboard", "--help-all"]));
+        // otherwise one of them is still required
+        assert!(!parses(&["satty"]));
+        assert!(!parses(&["satty", "-f", "-", "--from-clipboard"]));
+    }
+
+    #[test]
+    fn no_deprecated_options() {
+        let matches = CommandLine::command()
+            .try_get_matches_from(["satty", "-f", "-", "--set", "general.auto-copy=true"])
+            .unwrap();
+        assert!(deprecated_options(&matches).is_empty());
     }
 
     #[test]
