@@ -19,8 +19,11 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 - empty pipe no longer results in a fatal error message box [#862]
 - respect exif orientation [#794]
 - Gradients for line, arrow, rectangle and ellipse: `gradient` in `[style]` and per tool, and a gradient editor in the style toolbar. [#851]
+- `select-with-any-tool` option in `[general]`, set it to `false` to only select annotations with the pointer tool and draw over them with the other tools. [#872]
 
 ### Changed
+
+- <kbd>Ctrl</kbd>+click on an annotation no longer draws over it, but selects it like a click without <kbd>Ctrl</kbd>, unless `select-with-any-tool` is disabled. This frees the binding for a future multi-select. [#872]
 
 ### Fixed
 
@@ -245,5 +248,6 @@ Thanks to everyone who contributed to this release:
 [#862]: https://github.com/Satty-org/Satty/pull/862
 [#867]: https://github.com/Satty-org/Satty/pull/867
 [#871]: https://github.com/Satty-org/Satty/pull/871
+[#872]: https://github.com/Satty-org/Satty/pull/872
 
 <!-- --8<-- [end:changelog] -->

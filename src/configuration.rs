@@ -70,6 +70,7 @@ pub struct Configuration {
     save_after_copy: bool,
     auto_copy: bool,
     auto_select: bool,
+    select_with_any_tool: bool,
     actions_on_enter: Vec<Action>,
     actions_on_escape: Vec<Action>,
     actions_on_right_click: Vec<Action>,
@@ -315,6 +316,9 @@ impl Configuration {
         }
         if let Some(v) = general.auto_select_new {
             self.auto_select = v;
+        }
+        if let Some(v) = general.select_with_any_tool {
+            self.select_with_any_tool = v;
         }
         if let Some(v) = general.actions_on_enter {
             self.actions_on_enter = v;
@@ -674,6 +678,10 @@ impl Configuration {
         self.auto_select
     }
 
+    pub fn select_with_any_tool(&self) -> bool {
+        self.select_with_any_tool
+    }
+
     pub fn actions_on_enter(&self) -> Vec<Action> {
         self.actions_on_enter.clone()
     }
@@ -933,6 +941,7 @@ impl Default for Configuration {
             save_after_copy: false,
             auto_copy: false,
             auto_select: false,
+            select_with_any_tool: true,
             actions_on_enter: vec![Action::SaveToClipboard],
             actions_on_escape: vec![Action::Exit],
             actions_on_right_click: vec![],
@@ -1168,6 +1177,7 @@ struct ConfigurationFileGeneral {
     save_after_copy: Option<bool>,
     auto_copy: Option<bool>,
     auto_select_new: Option<bool>,
+    select_with_any_tool: Option<bool>,
     output_filename: Option<String>,
     log_level: Option<LogLevel>,
     actions_on_enter: Option<Vec<Action>>,
