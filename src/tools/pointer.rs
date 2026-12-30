@@ -13,7 +13,7 @@ use std::cell::Cell;
 use crate::{
     configuration::APP_CONFIG,
     math::{Vec2D, ellipse_around_rectangle, get_closest_aspect_ratio, rectangle_in_ellipse},
-    sketch_board::{KeyEventMsg, MouseButton, MouseEventMsg, MouseEventType, SketchBoardInput},
+    sketch_board::{KeyEventMsg, MouseEventMsg, MouseEventType, SketchBoardInput},
     tools::{
         RenderingMode, SelectionType,
         drag_box::{draw_center_marker, draw_handle_marker, draw_rect_marker},
@@ -913,10 +913,6 @@ impl Tool for PointerTool {
     }
 
     fn handle_mouse_event(&mut self, event: MouseEventMsg) -> ToolUpdateResult {
-        if event.button == MouseButton::Middle {
-            return ToolUpdateResult::Unmodified;
-        }
-
         // For EndDrag/UpdateDrag, event.pos is the cumulative delta since BeginDrag.
         match event.type_ {
             MouseEventType::BeginDrag => {

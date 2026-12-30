@@ -103,6 +103,7 @@ pub enum MouseButton {
     Primary,
     Secondary,
     Middle,
+    Other,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -208,10 +209,12 @@ impl SketchBoardInput {
 impl From<u32> for MouseButton {
     fn from(value: u32) -> Self {
         match value {
-            gtk::gdk::BUTTON_PRIMARY => MouseButton::Primary,
+            // motion events have no button and are sent with 0
+            0 | gtk::gdk::BUTTON_PRIMARY => MouseButton::Primary,
             gtk::gdk::BUTTON_MIDDLE => MouseButton::Middle,
             gtk::gdk::BUTTON_SECONDARY => MouseButton::Secondary,
-            _ => MouseButton::Primary,
+            // e.g. the back and forward buttons
+            _ => MouseButton::Other,
         }
     }
 }
@@ -1198,6 +1201,22 @@ impl SketchBoard {
         if matches!(me.type_, MouseEventType::Click | MouseEventType::BeginDrag) {
             // text input requires focus, so we grab it on click or drag begin
             self.renderer.grab_focus();
+        }
+
+        // Tools only get the left button: the right one runs its configured actions
+        // and the middle one pans. Scroll events are also marked as middle button.
+        if me.type_ != MouseEventType::Scroll {
+            match me.button {
+                MouseButton::Primary => {}
+                // the text tool pastes the primary selection
+                MouseButton::Middle if self.active_tool_type() == Tools::Text => {
+                    return self
+                        .active_tool
+                        .borrow_mut()
+                        .handle_event(ToolEvent::Input(InputEvent::Mouse(*me)));
+                }
+                _ => return ToolUpdateResult::Unmodified,
+            }
         }
 
         if self.active_tool_type() == Tools::Pointer {
@@ -2476,7 +2495,7 @@ impl KeyEventMsg {
 
 #[cfg(test)]
 mod tests {
-    use super::SketchBoard;
+    use super::{MouseButton, SketchBoard};
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -2504,6 +2523,17 @@ mod tests {
     impl Drop for TempDir {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.path);
+        }
+    }
+
+    #[test]
+    fn extra_mouse_buttons_are_not_the_left_button() {
+        assert_eq!(MouseButton::from(0), MouseButton::Primary);
+        assert_eq!(MouseButton::from(1), MouseButton::Primary);
+        assert_eq!(MouseButton::from(2), MouseButton::Middle);
+        assert_eq!(MouseButton::from(3), MouseButton::Secondary);
+        for button in [8, 9] {
+            assert_eq!(MouseButton::from(button), MouseButton::Other);
         }
     }
 

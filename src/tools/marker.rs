@@ -5,7 +5,7 @@ use std::rc::Rc;
 use femtovg::{Color, Paint, Path};
 use relm4::gtk::gdk::{Key, ModifierType};
 
-use crate::sketch_board::{KeyEventMsg, MouseButton, MouseEventType, SketchBoardInput};
+use crate::sketch_board::{KeyEventMsg, MouseEventType, SketchBoardInput};
 use crate::style::Style;
 use crate::{math::Vec2D, sketch_board::MouseEventMsg};
 
@@ -246,9 +246,6 @@ impl Tool for MarkerTool {
     }
 
     fn handle_mouse_event(&mut self, event: MouseEventMsg) -> ToolUpdateResult {
-        if event.button != MouseButton::Primary {
-            return ToolUpdateResult::Unmodified;
-        }
         let font_size = self.style.font_size();
 
         let mut style = self.style;

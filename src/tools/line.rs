@@ -4,7 +4,7 @@ use relm4::Sender;
 
 use crate::{
     math::Vec2D,
-    sketch_board::{MouseButton, MouseEventMsg, MouseEventType, SketchBoardInput},
+    sketch_board::{MouseEventMsg, MouseEventType, SketchBoardInput},
     style::Style,
 };
 
@@ -111,10 +111,6 @@ impl Tool for LineTool {
     fn handle_mouse_event(&mut self, event: MouseEventMsg) -> ToolUpdateResult {
         match event.type_ {
             MouseEventType::BeginDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 // start new
                 self.line = Some(Line {
                     start: event.pos,
@@ -125,10 +121,6 @@ impl Tool for LineTool {
                 ToolUpdateResult::Redraw
             }
             MouseEventType::EndDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 if let Some(line) = &mut self.line {
                     if event.pos == Vec2D::zero() {
                         self.line = None;
@@ -146,10 +138,6 @@ impl Tool for LineTool {
                 }
             }
             MouseEventType::UpdateDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 if let Some(line) = &mut self.line {
                     line.end = line.start + Straight::apply(event.modifier, event.pos);
                     if let Some(sender) = &self.sender {

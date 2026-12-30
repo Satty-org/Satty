@@ -16,7 +16,7 @@ use crate::{
     image_loading,
     logging::{LogLevel, log},
     math::{self, Vec2D},
-    sketch_board::{MouseButton, MouseEventMsg, MouseEventType, SketchBoardInput},
+    sketch_board::{MouseEventMsg, MouseEventType, SketchBoardInput},
     tools::hit_test_rectangle,
 };
 
@@ -320,9 +320,6 @@ impl Tool for ImageTool {
     }
 
     fn handle_mouse_event(&mut self, event: MouseEventMsg) -> ToolUpdateResult {
-        if event.button != MouseButton::Primary {
-            return ToolUpdateResult::Unmodified;
-        }
         // a click arrives on press, before it is known whether the press
         // becomes a drag, so the dialog waits for the release of the drag
         // gesture that every press also starts
@@ -372,6 +369,7 @@ mod tests {
     use relm4::gtk::gdk::ModifierType;
 
     use super::*;
+    use crate::sketch_board::MouseButton;
 
     fn layout(natural: (f32, f32), placement: Option<ImagePlacement>) -> (Vec2D, Vec2D) {
         Image::layout(

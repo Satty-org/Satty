@@ -12,7 +12,7 @@ use relm4::{Sender, gtk::gdk::Key};
 use crate::{
     configuration::APP_CONFIG,
     math::{self, Vec2D},
-    sketch_board::{MouseButton, MouseEventMsg, MouseEventType, SketchBoardInput},
+    sketch_board::{MouseEventMsg, MouseEventType, SketchBoardInput},
     style::Style,
     tools::{DrawableClone, RenderingMode, SelectionType, SpotlightData},
 };
@@ -290,10 +290,6 @@ impl Tool for HighlightTool {
     fn handle_mouse_event(&mut self, event: MouseEventMsg) -> ToolUpdateResult {
         match event.type_ {
             MouseEventType::BeginDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 //set origin
                 self.highlighter = Some(BlockHighlight {
                     mode: self.mode,
@@ -309,10 +305,6 @@ impl Tool for HighlightTool {
                 ToolUpdateResult::Redraw
             }
             MouseEventType::UpdateDrag | MouseEventType::EndDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 let Some(highlighter) = &mut self.highlighter else {
                     return ToolUpdateResult::Unmodified;
                 };

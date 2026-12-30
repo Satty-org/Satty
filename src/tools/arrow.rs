@@ -4,7 +4,7 @@ use relm4::Sender;
 
 use crate::{
     math::{Angle, Vec2D},
-    sketch_board::{MouseButton, MouseEventMsg, MouseEventType, SketchBoardInput},
+    sketch_board::{MouseEventMsg, MouseEventType, SketchBoardInput},
     style::Style,
 };
 
@@ -45,10 +45,6 @@ impl Tool for ArrowTool {
     fn handle_mouse_event(&mut self, event: MouseEventMsg) -> ToolUpdateResult {
         match event.type_ {
             MouseEventType::BeginDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 // start new
                 self.arrow = Some(Arrow {
                     start: event.pos,
@@ -59,10 +55,6 @@ impl Tool for ArrowTool {
                 ToolUpdateResult::Redraw
             }
             MouseEventType::EndDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 if let Some(a) = &mut self.arrow {
                     if event.pos == Vec2D::zero() {
                         self.arrow = None;
@@ -80,10 +72,6 @@ impl Tool for ArrowTool {
                 }
             }
             MouseEventType::UpdateDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 if let Some(a) = &mut self.arrow {
                     if event.pos == Vec2D::zero() {
                         return ToolUpdateResult::Unmodified;
