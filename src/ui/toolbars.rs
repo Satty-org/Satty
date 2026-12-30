@@ -470,7 +470,7 @@ impl SimpleComponent for ToolsToolbar {
         for mut tg in tools {
             for g in &mut tg {
                 let command = ShortcutCommand::SelectTool(g.tool);
-                g.tooltip = Some(get_hint(&shortcut_registry, command));
+                g.tooltip = Some(get_hint(&shortcut_registry, command.clone()));
                 g.shortcut = shortcut_registry.get_binding_for_command(command);
             }
             let init = ToolGroupInit {

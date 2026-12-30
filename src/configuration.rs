@@ -81,7 +81,7 @@ pub struct Configuration {
     disable_notifications: bool,
     no_window_decoration: bool,
     brush_smooth_history_size: usize,
-    keybinds: HashMap<String, String>, // key_binding -> tool_or_command
+    keybinds: HashMap<String, BindingValue>,
     zoom_factor: f32,
     pan_step_size: f32,
     transparency_checkerboard: bool,
@@ -245,6 +245,13 @@ pub enum Action {
     Exit,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum BindingValue {
+    Name(String),
+    Actions(Vec<Action>),
+}
+
 impl From<CommandLineAction> for Action {
     fn from(action: CommandLineAction) -> Self {
         match action {
@@ -314,14 +321,35 @@ impl Configuration {
         if let Some(v) = general.auto_select_new {
             self.auto_select = v;
         }
-        if let Some(v) = general.actions_on_enter {
-            self.actions_on_enter = v;
-        }
-        if let Some(v) = general.actions_on_escape {
-            self.actions_on_escape = v;
-        }
-        if let Some(v) = general.actions_on_right_click {
-            self.actions_on_right_click = v;
+        for (setting, bindings, actions, target) in [
+            (
+                "actions-on-enter",
+                "Return and KP_Enter",
+                general.actions_on_enter,
+                &mut self.actions_on_enter,
+            ),
+            (
+                "actions-on-escape",
+                "Escape",
+                general.actions_on_escape,
+                &mut self.actions_on_escape,
+            ),
+            (
+                "actions-on-right-click",
+                "right-click",
+                general.actions_on_right_click,
+                &mut self.actions_on_right_click,
+            ),
+        ] {
+            if let Some(actions) = actions {
+                log(
+                    &format!(
+                        "Deprecated config option: {setting}, use {bindings} in [keybinds] instead"
+                    ),
+                    LogLevel::Warn,
+                );
+                *target = actions;
+            }
         }
         if let Some(v) = general.default_hide_toolbars {
             self.default_hide_toolbars = v;
@@ -808,7 +836,7 @@ impl Configuration {
         self.brush_smooth_history_size
     }
 
-    pub fn keybinds(&self) -> &HashMap<String, String> {
+    pub fn keybinds(&self) -> &HashMap<String, BindingValue> {
         &self.keybinds
     }
 
@@ -923,7 +951,7 @@ struct ConfigurationFile {
     color_palette: Option<ColorPaletteFile>,
     style: Option<StyleFile>,
     font: Option<FontFile>,
-    keybinds: Option<HashMap<String, String>>,
+    keybinds: Option<HashMap<String, BindingValue>>,
 
     // collect unknown fields
     #[serde(flatten)]
@@ -1322,6 +1350,34 @@ mod tests {
         let pixelate = config.style_for(Tools::Pixelate);
         assert_eq!(pixelate.size.value(), 12.3);
         assert_eq!(pixelate.presets.map(Size::value), [4.0, 12.3, 16.0]);
+    }
+
+    #[test]
+    fn keybinds_accept_action_lists_without_changing_legacy_settings() {
+        let file: ConfigurationFile = toml::from_str(
+            r#"
+            [general]
+            actions-on-right-click = ["save-to-clipboard"]
+            [keybinds]
+            right-click = ["save-to-file", "exit"]
+            scroll-up = "zoom:1"
+        "#,
+        )
+        .unwrap();
+        assert!(matches!(
+            &file.keybinds.as_ref().unwrap()["right-click"],
+            BindingValue::Actions(actions) if actions == &[Action::SaveToFile, Action::Exit],
+        ));
+        assert!(matches!(
+            &file.keybinds.unwrap()["scroll-up"],
+            BindingValue::Name(name) if name == "zoom:1",
+        ));
+        let mut config = Configuration::default();
+        config.merge_general(file.general.unwrap());
+        assert_eq!(
+            config.actions_on_right_click(),
+            vec![Action::SaveToClipboard]
+        );
     }
 
     #[test]

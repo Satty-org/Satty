@@ -18,8 +18,11 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 - `transparency-checkerboard` option in `[general]` to hide the checkerboard behind transparent pixels. [#853]
 - empty pipe no longer results in a fatal error message box [#862]
 - respect exif orientation [#794]
+- Bind mouse wheel directions, button presses (including multi-click), and pinch gestures to tools or commands in `[keybinds]`, with optional modifiers. [#856]
 
 ### Changed
+
+- Deprecated `actions-on-enter`, `actions-on-escape`, and `actions-on-right-click` in `[general]`. Use action names or ordered action lists in `[keybinds]` instead; existing configurations still work. [#856]
 
 ### Fixed
 
@@ -32,6 +35,7 @@ Thanks to everyone who contributed to this release:
 - [@sand4rt](https://github.com/sand4rt)
 - René D. Obermüller ([@RobertMueller2](https://github.com/RobertMueller2))
 - [@robertwidfen](https://github.com/robertwidfen)
+- [@baizhu945](https://github.com/baizhu945)
 
 ## 0.23.1
 
@@ -237,6 +241,7 @@ Thanks to everyone who contributed to this release:
 [#833]: https://github.com/Satty-org/Satty/pull/833
 [#849]: https://github.com/Satty-org/Satty/pull/849
 [#853]: https://github.com/Satty-org/Satty/pull/853
+[#856]: https://github.com/Satty-org/Satty/pull/856
 [#862]: https://github.com/Satty-org/Satty/pull/862
 [#867]: https://github.com/Satty-org/Satty/pull/867
 
