@@ -10,7 +10,9 @@ use crate::{
 
 use crate::tools::GroupableTool;
 use crate::ui::gradient_editor::GradientEditor;
-use crate::ui::tool_group_button::{ToolGroupButton, ToolGroupButtonInput, ToolGroupInit};
+use crate::ui::tool_group_button::{
+    ToolGroupButton, ToolGroupButtonInput, ToolGroupInit, add_menu_indicator,
+};
 use relm4::gtk::{
     gdk::Key,
     gdk_pixbuf::{
@@ -50,6 +52,8 @@ pub struct StyleToolbar {
     // update_own_indicators
     own_indicators: Vec<(OwnIndicator, gtk::Image)>,
     selected_color: ColorButtons,
+    custom_color_hint: String,
+    gradient_hint: String,
     size_spin_hint: String,
     fill_hint: String,
     round_caps_hint: String,
@@ -94,6 +98,8 @@ pub enum ToolsToolbarInput {
 #[derive(Debug, Copy, Clone)]
 pub enum StyleToolbarInput {
     ColorButtonSelected(ColorButtons),
+    /// the shortcut for the nth color
+    ColorIndexSelected(u64),
     SetColor(Color),
     /// the gradient of the style, sent after its color
     SetGradient(Option<Gradient>),
@@ -108,6 +114,7 @@ pub enum StyleToolbarInput {
     SizePresetClicked(SizePreset),
     SetStyleScope(StyleScope),
     ShowColorDialog,
+    ToggleGradientEditor,
     ColorDialogFinished(Option<RGBA>),
     SetVisibility(bool),
     ToggleVisibility,
@@ -152,6 +159,11 @@ fn add_own_indicator(button: &impl IsA<gtk::Widget>) -> gtk::Image {
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(button));
     parent.insert_child_after(&overlay, previous.as_ref());
+    // hide the triangles with the button, e.g. the gradient is not offered for all tools
+    button
+        .bind_property("visible", &overlay, "visible")
+        .sync_create()
+        .build();
 
     let image = gtk::Image::builder()
         .icon_name("caret-down-right-filled")
@@ -548,6 +560,20 @@ pub enum ColorButtons {
     Gradient,
 }
 
+impl ColorButtons {
+    /// The button for the 0-based `index` of a shortcut: the palette is followed by the
+    /// custom color and the gradient, everything else is the custom color.
+    fn from_index(index: u64, palette_len: u64, offers_gradient: bool) -> Self {
+        if index < palette_len {
+            Self::Palette(index)
+        } else if index == palette_len + 1 && offers_gradient {
+            Self::Gradient
+        } else {
+            Self::Custom
+        }
+    }
+}
+
 impl StyleToolbar {
     /// `hint` with whether `field` is the one of the active tool or the shared one.
     fn scope_tooltip(&self, hint: &str, field: StyleField) -> String {
@@ -712,7 +738,7 @@ impl Component for StyleToolbar {
             #[watch]
             set_visible: model.visible,
 
-            gtk::Separator {},
+            // the palette is prepended here
             #[name(custom_color_button)]
             gtk::ToggleButton {
                 set_focusable: false,
@@ -724,21 +750,10 @@ impl Component for StyleToolbar {
                 },
                 ActionablePlus::set_action::<ColorAction>: ColorButtons::Custom,
                 #[watch]
-                set_tooltip: &model.scope_tooltip("custom color", StyleField::Color),
-            },
-            gtk::Button {
-
-                set_focusable: false,
-                set_hexpand: false,
-
-                set_icon_name: "color-regular",
-                set_tooltip: "Pick custom color",
-
-                connect_clicked => StyleToolbarInput::ShowColorDialog,
-            },
-            gtk::Separator {
-                #[watch]
-                set_visible: model.scope.offers_gradient(),
+                set_tooltip: &format!(
+                    "{}\n\nclick long or click the triangle or right-click to pick it",
+                    model.scope_tooltip(&model.custom_color_hint, StyleField::Color)
+                ),
             },
             #[name(gradient_button)]
             gtk::ToggleButton {
@@ -746,13 +761,15 @@ impl Component for StyleToolbar {
                 set_visible: model.scope.offers_gradient(),
                 set_focusable: false,
                 set_hexpand: false,
+                // flat like the other colors, which have it for their gtk::Image
+                add_css_class: "image-button",
 
                 set_child: Some(model.gradient_editor.preview()),
                 ActionablePlus::set_action::<ColorAction>: ColorButtons::Gradient,
                 #[watch]
-                set_tooltip: &model.scope_tooltip(
-                    "gradient, click to edit it and again to close the editor",
-                    StyleField::Color,
+                set_tooltip: &format!(
+                    "{}\n\nclick long or click the triangle or right-click to edit it",
+                    model.scope_tooltip(&model.gradient_hint, StyleField::Color)
                 ),
             },
             gtk::Separator {},
@@ -770,9 +787,8 @@ impl Component for StyleToolbar {
                 ),
                 #[watch]
                 set_active: model.size == model.size_presets[0],
-                // only the active one has a background
-                #[watch]
-                set_has_frame: model.size == model.size_presets[0],
+                // flat like the buttons with an icon, where the toolbar style does this
+                set_has_frame: false,
                 // via input, so the toggle state is restored when the size does not change
                 connect_clicked => StyleToolbarInput::SizePresetClicked(SizePreset::Small),
             },
@@ -790,9 +806,8 @@ impl Component for StyleToolbar {
                 ),
                 #[watch]
                 set_active: model.size == model.size_presets[1],
-                // only the active one has a background
-                #[watch]
-                set_has_frame: model.size == model.size_presets[1],
+                // flat like the buttons with an icon, where the toolbar style does this
+                set_has_frame: false,
                 // via input, so the toggle state is restored when the size does not change
                 connect_clicked => StyleToolbarInput::SizePresetClicked(SizePreset::Medium),
             },
@@ -810,9 +825,8 @@ impl Component for StyleToolbar {
                 ),
                 #[watch]
                 set_active: model.size == model.size_presets[2],
-                // only the active one has a background
-                #[watch]
-                set_has_frame: model.size == model.size_presets[2],
+                // flat like the buttons with an icon, where the toolbar style does this
+                set_has_frame: false,
                 // via input, so the toggle state is restored when the size does not change
                 connect_clicked => StyleToolbarInput::SizePresetClicked(SizePreset::Large),
             },
@@ -865,6 +879,40 @@ impl Component for StyleToolbar {
                 },
             },
             gtk::Separator {},
+            #[name(fill_button)]
+            gtk::Button {
+                set_focusable: false,
+                set_hexpand: false,
+
+                #[watch]
+                set_tooltip: &model.scope_tooltip(&model.fill_hint, StyleField::Fill),
+                #[watch]
+                set_icon_name: if model.fill_enabled {
+                    "paint-bucket-filled"
+                } else {
+                    "paint-bucket-regular"
+                },
+                connect_clicked[sender] => move |_| {
+                    sender.output_sender().emit(ToolbarEvent::ToggleFill);
+                },
+            },
+            #[name(round_caps_button)]
+            gtk::Button {
+                set_focusable: false,
+                set_hexpand: false,
+                #[watch]
+                set_tooltip: &model.scope_tooltip(&model.round_caps_hint, StyleField::RoundCaps),
+                #[watch]
+                set_icon_name: if model.round_caps_enabled {
+                    "circle-line-filled"
+                } else {
+                    "square-filled"
+                },
+                connect_clicked[sender] => move |_| {
+                    sender.output_sender().emit(ToolbarEvent::ToggleRoundCaps);
+                },
+            },
+            gtk::Separator {},
             gtk::Label {
                 set_focusable: false,
                 set_hexpand: false,
@@ -885,41 +933,6 @@ impl Component for StyleToolbar {
                 set_text: &model.aspect_ratio,
                 set_tooltip: "Aspect Ratio",
             },
-            gtk::Separator {},
-            #[name(fill_button)]
-            gtk::Button {
-                set_focusable: false,
-                set_hexpand: false,
-
-                #[watch]
-                set_tooltip: &model.scope_tooltip(&model.fill_hint, StyleField::Fill),
-                #[watch]
-                set_icon_name: if model.fill_enabled {
-                    "paint-bucket-filled"
-                } else {
-                    "paint-bucket-regular"
-                },
-                connect_clicked[sender] => move |_| {
-                    sender.output_sender().emit(ToolbarEvent::ToggleFill);
-                },
-            },
-            gtk::Separator {},
-            #[name(round_caps_button)]
-            gtk::Button {
-                set_focusable: false,
-                set_hexpand: false,
-                #[watch]
-                set_tooltip: &model.scope_tooltip(&model.round_caps_hint, StyleField::RoundCaps),
-                #[watch]
-                set_icon_name: if model.round_caps_enabled {
-                    "circle-line-filled"
-                } else {
-                    "square-filled"
-                },
-                connect_clicked[sender] => move |_| {
-                    sender.output_sender().emit(ToolbarEvent::ToggleRoundCaps);
-                },
-            },
         },
     }
 
@@ -927,6 +940,9 @@ impl Component for StyleToolbar {
         match message {
             StyleToolbarInput::ShowColorDialog => {
                 self.show_color_dialog(sender, root.toplevel_window());
+            }
+            StyleToolbarInput::ToggleGradientEditor => {
+                self.gradient_editor.toggle(&self.gradient_button);
             }
             StyleToolbarInput::ColorDialogFinished(color) => {
                 if let Some(color) = color {
@@ -949,15 +965,19 @@ impl Component for StyleToolbar {
                 self.color_action.change_state(&button.to_variant());
                 self.selected_color = button;
                 self.update_own_indicators();
-                // the gradient button opens its editor, and closes it when clicked again
+                self.gradient_editor.close();
                 let event = if button == ColorButtons::Gradient {
-                    self.gradient_editor.toggle(&self.gradient_button);
                     ToolbarEvent::GradientSelected(Some(self.gradient_editor.gradient()))
                 } else {
-                    self.gradient_editor.close();
                     ToolbarEvent::ColorSelected(self.map_button_to_color(button))
                 };
                 sender.output_sender().emit(event);
+            }
+            StyleToolbarInput::ColorIndexSelected(index) => {
+                let palette_len = APP_CONFIG.read().color_palette().palette().len() as u64;
+                let button =
+                    ColorButtons::from_index(index, palette_len, self.scope.offers_gradient());
+                sender.input(StyleToolbarInput::ColorButtonSelected(button));
             }
             StyleToolbarInput::SetGradient(gradient) => {
                 // without a gradient the button of the color stays selected
@@ -1080,6 +1100,14 @@ impl Component for StyleToolbar {
     ) -> ComponentParts<Self> {
         let shortcut_registry = ShortcutRegistry::from_config();
 
+        let color_hint = |name: &str, index: u64| match shortcut_registry
+            .get_binding_for_command(ShortcutCommand::SelectColorIndex(index))
+        {
+            Some(hint) => format!("{name} ({hint})"),
+            None => name.to_string(),
+        };
+        let palette_len = APP_CONFIG.read().color_palette().palette().len() as u64;
+
         let mut palette_buttons = Vec::new();
         let mut own_indicators = Vec::new();
         for (i, &color) in APP_CONFIG
@@ -1097,12 +1125,7 @@ impl Component for StyleToolbar {
                 .build();
             btn.set_action::<ColorAction>(ColorButtons::Palette(i as u64));
 
-            let color_tooltip = match shortcut_registry
-                .get_binding_for_command(ShortcutCommand::SelectColorIndex(i as u64))
-            {
-                Some(hint) => format!("color {} ({hint})", i + 1),
-                None => format!("color {}", i + 1),
-            };
+            let color_tooltip = color_hint(&format!("color {}", i + 1), i as u64);
             root.prepend(&btn);
             let indicator = OwnIndicator::Color(ColorButtons::Palette(i as u64));
             own_indicators.push((indicator, add_own_indicator(&btn)));
@@ -1160,6 +1183,8 @@ impl Component for StyleToolbar {
             palette_buttons,
             own_indicators,
             selected_color: ColorButtons::Palette(0),
+            custom_color_hint: color_hint("custom color", palette_len),
+            gradient_hint: color_hint("gradient", palette_len + 1),
             size_spin_hint: get_hint(&shortcut_registry, ShortcutCommand::FocusSize),
             fill_hint: get_hint(&shortcut_registry, ShortcutCommand::ToggleFill),
             round_caps_hint: get_hint(&shortcut_registry, ShortcutCommand::ToggleRoundCaps),
@@ -1202,6 +1227,25 @@ impl Component for StyleToolbar {
                 .push((indicator, add_own_indicator(button)));
         }
         model.update_own_indicators();
+
+        // the buttons that also open something to edit their color
+        for (button, input) in [
+            (
+                &widgets.custom_color_button,
+                StyleToolbarInput::ShowColorDialog,
+            ),
+            (
+                &widgets.gradient_button,
+                StyleToolbarInput::ToggleGradientEditor,
+            ),
+        ] {
+            let overlay = button
+                .parent()
+                .and_downcast::<gtk::Overlay>()
+                .expect("add_own_indicator puts the button into an overlay");
+            let sender_tmp = sender.clone();
+            add_menu_indicator(&overlay, button, move || sender_tmp.input(input));
+        }
 
         let mut group = RelmActionGroup::<StyleToolbarActionGroup>::new();
         group.add_action(color_action);
@@ -1256,5 +1300,26 @@ impl FromVariant for ColorButtons {
             v if v == u64::MAX - 1 => Self::Gradient,
             _ => Self::Palette(v),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn color_index_continues_after_the_palette() {
+        let buttons = |offers_gradient| {
+            [0, 4, 5, 6, 7].map(|index| ColorButtons::from_index(index, 5, offers_gradient))
+        };
+        use ColorButtons::*;
+        assert_eq!(
+            buttons(true),
+            [Palette(0), Palette(4), Custom, Gradient, Custom]
+        );
+        assert_eq!(
+            buttons(false),
+            [Palette(0), Palette(4), Custom, Custom, Custom]
+        );
     }
 }

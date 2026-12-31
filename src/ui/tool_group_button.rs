@@ -50,6 +50,87 @@ fn update_menu_indicator_hover(
     }
 }
 
+/// Shows a triangle in the bottom right corner of `button`, the child of `overlay`.
+/// Clicking it, a long click or a right-click on the button calls `open`.
+pub fn add_menu_indicator(
+    overlay: &relm4::gtk::Overlay,
+    button: &ToggleButton,
+    open: impl Fn() + 'static,
+) {
+    let menu_indicator = relm4::gtk::Image::builder()
+        .icon_name("caret-down-right-filled")
+        .pixel_size(8)
+        .halign(Align::End)
+        .valign(Align::End)
+        .can_target(false)
+        .build();
+    overlay.add_overlay(&menu_indicator);
+
+    let motion_controller = relm4::gtk::EventControllerMotion::new();
+    let enter_indicator = menu_indicator.clone();
+    let enter_button = button.clone();
+    motion_controller.connect_enter(move |_, x, y| {
+        update_menu_indicator_hover(&enter_indicator, &enter_button, x, y);
+    });
+    let motion_indicator = menu_indicator.clone();
+    let motion_button = button.clone();
+    motion_controller.connect_motion(move |_, x, y| {
+        update_menu_indicator_hover(&motion_indicator, &motion_button, x, y);
+    });
+    let leave_indicator = menu_indicator.clone();
+    motion_controller.connect_leave(move |_| {
+        leave_indicator.remove_css_class("grouped-tools-menu-indicator-hover");
+    });
+    button.add_controller(motion_controller);
+
+    // The gestures are on the overlay, as claiming a click only keeps it from the
+    // widgets below, on the button itself it would be clicked as well.
+    let triangle_click_controller = relm4::gtk::GestureClick::builder().button(1).build();
+    triangle_click_controller.set_propagation_phase(relm4::gtk::PropagationPhase::Capture);
+    let triangle_pressed = Rc::new(Cell::new(false));
+    let pressed_on_press = Rc::clone(&triangle_pressed);
+    triangle_click_controller.connect_pressed(move |gesture, _, x, y| {
+        let over_indicator = gesture.widget().is_some_and(|overlay| {
+            x >= f64::from(overlay.width()) - 12.0 && y >= f64::from(overlay.height()) - 12.0
+        });
+        pressed_on_press.set(over_indicator);
+        if over_indicator {
+            gesture.set_state(relm4::gtk::EventSequenceState::Claimed);
+        }
+    });
+    let pressed_on_release = Rc::clone(&triangle_pressed);
+    let open = Rc::new(open);
+    let triangle_click_open = Rc::clone(&open);
+    triangle_click_controller.connect_released(move |_, _, _, _| {
+        if pressed_on_release.replace(false) {
+            triangle_click_open();
+        }
+    });
+    overlay.add_controller(triangle_click_controller);
+
+    let long_press = relm4::gtk::GestureLongPress::new();
+    long_press.set_delay_factor(0.6);
+    long_press.set_propagation_phase(relm4::gtk::PropagationPhase::Capture);
+    let long_press_open = Rc::clone(&open);
+    long_press.connect_pressed(move |gesture, _, _| {
+        // a long click on the triangle must not open it again on release
+        triangle_pressed.set(false);
+        gesture.set_state(relm4::gtk::EventSequenceState::Claimed);
+        long_press_open();
+    });
+    overlay.add_controller(long_press);
+
+    let right_click_controller = relm4::gtk::GestureClick::builder().button(3).build();
+    right_click_controller.set_propagation_phase(relm4::gtk::PropagationPhase::Capture);
+    right_click_controller.connect_pressed(move |gesture, _, _, _| {
+        gesture.set_state(relm4::gtk::EventSequenceState::Claimed);
+    });
+    right_click_controller.connect_released(move |_, _, _, _| {
+        open();
+    });
+    overlay.add_controller(right_click_controller);
+}
+
 pub struct ToolGroupInit {
     pub group: Vec<GroupableTool>,
     pub initial_tool: Tools,
@@ -161,73 +242,9 @@ impl FactoryComponent for ToolGroupButton {
         }
 
         if self.has_extra() {
-            let menu_indicator = relm4::gtk::Image::builder()
-                .icon_name("caret-down-right-filled")
-                .pixel_size(8)
-                .halign(Align::End)
-                .valign(Align::End)
-                .can_target(false)
-                .build();
-            root.add_overlay(&menu_indicator);
-
-            let motion_controller = relm4::gtk::EventControllerMotion::new();
-            let enter_indicator = menu_indicator.clone();
-            let enter_button = button.clone();
-            motion_controller.connect_enter(move |_, x, y| {
-                update_menu_indicator_hover(&enter_indicator, &enter_button, x, y);
-            });
-            let motion_indicator = menu_indicator.clone();
-            let motion_button = button.clone();
-            motion_controller.connect_motion(move |_, x, y| {
-                update_menu_indicator_hover(&motion_indicator, &motion_button, x, y);
-            });
-            let leave_indicator = menu_indicator.clone();
-            motion_controller.connect_leave(move |_| {
-                leave_indicator.remove_css_class("grouped-tools-menu-indicator-hover");
-            });
-            button.add_controller(motion_controller);
-
-            let triangle_click_controller = relm4::gtk::GestureClick::builder().button(1).build();
-            triangle_click_controller.set_propagation_phase(relm4::gtk::PropagationPhase::Capture);
-            let triangle_pressed = Rc::new(Cell::new(false));
-            let pressed_on_press = Rc::clone(&triangle_pressed);
-            let button_for_hit_test = button.clone();
-            triangle_click_controller.connect_pressed(move |gesture, _, x, y| {
-                let over_indicator = x >= f64::from(button_for_hit_test.width()) - 12.0
-                    && y >= f64::from(button_for_hit_test.height()) - 12.0;
-                pressed_on_press.set(over_indicator);
-                if over_indicator {
-                    gesture.set_state(relm4::gtk::EventSequenceState::Claimed);
-                }
-            });
-            let pressed_on_release = Rc::clone(&triangle_pressed);
-            let triangle_click_sender = sender.clone();
-            triangle_click_controller.connect_released(move |_, _, _, _| {
-                if pressed_on_release.replace(false) {
-                    triangle_click_sender.input(ToolGroupButtonInput::OpenPopover);
-                }
-            });
-            button.add_controller(triangle_click_controller);
-
-            let long_press = relm4::gtk::GestureLongPress::new();
-            long_press.set_delay_factor(0.6);
-            long_press.set_propagation_phase(relm4::gtk::PropagationPhase::Capture);
-            let long_press_sender = sender.clone();
-            long_press.connect_pressed(move |gesture, _, _| {
-                gesture.set_state(relm4::gtk::EventSequenceState::Claimed);
-                long_press_sender.input(ToolGroupButtonInput::OpenPopover);
-            });
-            button.add_controller(long_press);
-
-            let right_click_controller = relm4::gtk::GestureClick::builder().button(3).build();
-            right_click_controller.set_propagation_phase(relm4::gtk::PropagationPhase::Capture);
-            right_click_controller.connect_pressed(move |gesture, _, _, _| {
-                gesture.set_state(relm4::gtk::EventSequenceState::Claimed);
-            });
-            right_click_controller.connect_released(move |_, _, _, _| {
+            add_menu_indicator(&root, &button, move || {
                 sender.input(ToolGroupButtonInput::OpenPopover);
             });
-            root.add_controller(right_click_controller);
 
             let rows = relm4::gtk::Box::new(relm4::gtk::Orientation::Vertical, 2);
             for tool in &self.group {
