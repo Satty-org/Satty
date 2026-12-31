@@ -2,7 +2,7 @@ use clap::Parser;
 use hex_color::HexColor;
 use relm4::SharedState;
 use serde::Deserialize;
-use serde::de::Deserializer;
+use serde::de::{DeserializeOwned, Deserializer};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 use std::{collections::HashMap, fs, io, path::Path};
@@ -176,24 +176,68 @@ where
     }
 }
 
-// backwards compatibility, allow early-exit = true in config
-#[derive(Deserialize)]
-#[serde(untagged)]
-#[serde(rename_all = "kebab-case")]
-enum EarlyExitCompat {
-    Bool(bool),
-    Triggers(Vec<EarlyExitTriggers>),
+/// Reads a list, or its short form as on the command line: a string separated by commas.
+fn list_from_value<T: DeserializeOwned>(value: toml::Value) -> Result<Vec<T>, toml::de::Error> {
+    let value = match value {
+        toml::Value::String(s) if s.trim().is_empty() => toml::Value::Array(vec![]),
+        toml::Value::String(s) => s.split(',').map(str::trim).collect::<Vec<_>>().into(),
+        value => value,
+    };
+    Vec::deserialize(value)
 }
 
+fn de_list<'de, D, T>(d: D) -> Result<Option<Vec<T>>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned,
+{
+    list_from_value(toml::Value::deserialize(d)?)
+        .map(Some)
+        .map_err(|e| serde::de::Error::custom(e.message()))
+}
+
+// backwards compatibility, allow early-exit = true in config
 fn de_early_exit<'de, D>(d: D) -> Result<Option<Vec<EarlyExitTriggers>>, D::Error>
 where
     D: Deserializer<'de>,
 {
-    match EarlyExitCompat::deserialize(d)? {
-        EarlyExitCompat::Bool(true) => Ok(Some(vec![EarlyExitTriggers::All])),
-        EarlyExitCompat::Bool(false) => Ok(Some(vec![])),
-        EarlyExitCompat::Triggers(m) => Ok(Some(m)),
+    match toml::Value::deserialize(d)? {
+        toml::Value::Boolean(true) => Ok(Some(vec![EarlyExitTriggers::All])),
+        toml::Value::Boolean(false) => Ok(Some(vec![])),
+        value => de_list(value).map_err(|e| serde::de::Error::custom(e.message())),
     }
+}
+
+/// Accepts "16:9" for a ratio, too, instead of [16, 9].
+fn de_aspect_ratios<'de, D>(d: D) -> Result<Option<Vec<(f32, f32)>>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let ratio = |value| match value {
+        toml::Value::String(s) => s
+            .split_once(':')
+            .and_then(|(w, h)| Some((w.trim().parse().ok()?, h.trim().parse().ok()?)))
+            .ok_or(format!("invalid aspect ratio `{s}`, expected e.g. `16:9`")),
+        value => <(f32, f32)>::deserialize(value).map_err(|e| e.message().to_string()),
+    };
+    list_from_value(toml::Value::deserialize(d)?)
+        .map_err(|e| e.message().to_string())
+        .and_then(|ratios| ratios.into_iter().map(ratio).collect())
+        .map(Some)
+        .map_err(serde::de::Error::custom)
+}
+
+/// Accepts the short form of the command line, too, i.e. "smart" or "800x600".
+fn de_resize<'de, D>(d: D) -> Result<Option<Resize>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    match toml::Value::deserialize(d)? {
+        toml::Value::String(s) => s.parse(),
+        value => Resize::deserialize(value).map_err(|e| e.to_string()),
+    }
+    .map(Some)
+    .map_err(serde::de::Error::custom)
 }
 
 #[derive(Debug, Clone, Copy, Default, Deserialize)]
@@ -1214,6 +1258,7 @@ struct FontFile {
 struct ConfigurationFileGeneral {
     #[serde(deserialize_with = "de_fullscreen_mode", default)]
     fullscreen: Option<Option<Fullscreen>>,
+    #[serde(deserialize_with = "de_resize", default)]
     resize: Option<Resize>,
     floating_hack: Option<bool>,
     #[serde(deserialize_with = "de_early_exit", default)]
@@ -1227,13 +1272,17 @@ struct ConfigurationFileGeneral {
     select_with_any_tool: Option<bool>,
     output_filename: Option<String>,
     log_level: Option<LogLevel>,
+    #[serde(deserialize_with = "de_list", default)]
     actions_on_enter: Option<Vec<Action>>,
+    #[serde(deserialize_with = "de_list", default)]
     actions_on_escape: Option<Vec<Action>>,
+    #[serde(deserialize_with = "de_list", default)]
     actions_on_right_click: Option<Vec<Action>>,
     default_hide_toolbars: Option<bool>,
     focus_toggles_toolbars: Option<bool>,
     #[allow(dead_code)]
     primary_highlighter: Option<Highlighters>,
+    #[serde(deserialize_with = "de_aspect_ratios", default)]
     aspect_ratios: Option<Vec<(f32, f32)>>,
     disable_notifications: Option<bool>,
     no_window_decoration: Option<bool>,
@@ -1708,6 +1757,43 @@ mod tests {
     }
 
     #[test]
+    fn set_option_short_lists() {
+        let config = config_with_set(&[
+            "early-exit=copy,save-as",
+            "actions-on-enter=save-to-file, exit",
+            "actions-on-escape=exit",
+            "actions-on-right-click=save-to-clipboard",
+            // the first one alone would also be a time in TOML
+            "aspect-ratios=16:10,2.35:1",
+        ]);
+        assert!(config.early_exit_copy());
+        assert!(!config.early_exit_save());
+        assert!(config.early_exit_save_as());
+        assert_eq!(
+            config.actions_on_enter(),
+            [Action::SaveToFile, Action::Exit]
+        );
+        assert_eq!(config.actions_on_escape(), [Action::Exit]);
+        assert_eq!(config.actions_on_right_click(), [Action::SaveToClipboard]);
+        assert_eq!(config.aspect_ratios(), [(16.0, 10.0), (2.35, 1.0)]);
+
+        let config = config_with_set(&["aspect-ratios=16:10", "actions-on-escape="]);
+        assert_eq!(config.aspect_ratios(), [(16.0, 10.0)]);
+        assert!(config.actions_on_escape().is_empty());
+
+        // the long forms, also mixed
+        let config = config_with_set(&[
+            "early-exit=[\"save\"]",
+            "aspect-ratios=[[16, 9], \"4:3\", [2.35, 1]]",
+        ]);
+        assert!(config.early_exit_save() && !config.early_exit_copy());
+        assert_eq!(
+            config.aspect_ratios(),
+            [(16.0, 9.0), (4.0, 3.0), (2.35, 1.0)]
+        );
+    }
+
+    #[test]
     fn set_option_errors() {
         let error = |option| ConfigurationFile::from_set_option(option).err().unwrap();
         assert!(error("general.auto-copy").contains("NAME=VALUE"));
@@ -1716,6 +1802,10 @@ mod tests {
         error("general.auto-copy=1");
         error("general.title=[2026]");
         error("general.actions-on-enter=[exit");
+        assert!(error("actions-on-enter=exit,foo").contains("foo"));
+        error("actions-on-enter=exit,");
+        error("early-exit=1");
+        assert!(error("aspect-ratios=16x9").contains("16x9"));
     }
 
     #[test]

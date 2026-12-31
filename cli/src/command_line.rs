@@ -267,7 +267,9 @@ impl FromStr for Resize {
         match s.as_str() {
             "smart" => Ok(Resize::Smart),
             _ => {
-                let (w, h) = s.split_once('x').ok_or("Expected size=WxH")?;
+                let (w, h) = s
+                    .split_once('x')
+                    .ok_or("Expected `smart` or `WIDTHxHEIGHT`")?;
                 let w: i32 = w.parse().map_err(|_| "Invalid width".to_string())?;
                 let h: i32 = h.parse().map_err(|_| "Invalid height".to_string())?;
                 Ok(Resize::Size {

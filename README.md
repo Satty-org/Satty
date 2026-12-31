@@ -119,8 +119,9 @@ The value is a TOML value, quotes around strings can be omitted:
 
 ```sh
 satty -f image.png --set zoom-factor=1.2 --set style.line.color=#ff0000
+satty -f image.png --set actions-on-enter=save-to-file,exit --set early-exit=copy,save
 # quote for the shell where needed
-satty -f image.png --set 'actions-on-enter=["save-to-file", "exit"]'
+satty -f image.png --set 'copy-command=wl-copy --type image/png'
 ```
 
 <!-- --8<-- [end:config-search] -->

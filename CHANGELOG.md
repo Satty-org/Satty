@@ -23,6 +23,7 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 - `zoom-touchpad-factor` and `pan-touchpad-step-size` options in `[general]` to configure zooming and panning with the touchpad. A negative step size pans in the direction of natural scrolling. [#880]
 - <kbd>Shift+V</kbd> (`toggle-select-with-any-tool`) or a right-click on the pointer button toggles `select-with-any-tool` at runtime, the button has a filled icon while only the pointer tool selects. [#873]
 - `--set NAME=VALUE` sets any config option on the command line, e.g. `--set zoom-factor=1.2` or `--set style.line.size=4`. [#887]
+- Short forms in the config, also handy with `--set`: `resize = "800x600"` or `"smart"`, lists separated by commas for `early-exit`, `actions-on-enter`, `actions-on-escape` and `actions-on-right-click`, e.g. `early-exit = "copy,save"`, and `aspect-ratios = "16:9,4:3"`. [#888]
 
 ### Changed
 
@@ -263,5 +264,6 @@ Thanks to everyone who contributed to this release:
 [#880]: https://github.com/Satty-org/Satty/pull/880
 [#886]: https://github.com/Satty-org/Satty/pull/886
 [#887]: https://github.com/Satty-org/Satty/pull/887
+[#888]: https://github.com/Satty-org/Satty/pull/888
 
 <!-- --8<-- [end:changelog] -->
