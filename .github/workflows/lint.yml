@@ -51,12 +51,17 @@ jobs:
         run: yum install -y gtk4-devel libadwaita-devel
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo install cargo-deadlinks
-      - run: cargo doc -p tracing --no-deps
-      - run: cargo deadlinks
       - run: cargo doc --all-features --no-deps
         env:
           RUSTDOCFLAGS: -Dwarnings
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          # The excluded link comes from tracing's docs and is broken in every other crate
+          args: >-
+            --offline
+            --no-progress
+            --exclude 'dispatcher#setting-the-default-subscriber'
+            target/doc/satty
 
   usage:
     runs-on: ubuntu-latest
