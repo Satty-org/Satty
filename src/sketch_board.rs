@@ -1223,9 +1223,7 @@ impl SketchBoard {
                 }
             }
         } else if me.type_ == MouseEventType::Click && me.n_pressed == 1 {
-            if !me.modifier.contains(ModifierType::CONTROL_MASK)
-                && !self.renderer.hit_test(me.pos).is_empty()
-            {
+            if self.click_selects() && !self.renderer.hit_test(me.pos).is_empty() {
                 // temporarily switch to pointer tool
                 let previous_tool = self.active_tool_type();
                 self.handle_toolbar_event(
@@ -1793,8 +1791,13 @@ impl SketchBoard {
             .unwrap_or(self.image_bounds.1)
     }
 
+    // whether a click on an annotation selects it instead of starting to draw
+    fn click_selects(&self) -> bool {
+        self.active_tool_type() == Tools::Pointer || APP_CONFIG.read().select_with_any_tool()
+    }
+
     fn update_mouse_cursor(&self, pos: Vec2D) {
-        if !self.renderer.hit_test(pos).is_empty() {
+        if self.click_selects() && !self.renderer.hit_test(pos).is_empty() {
             let cursor = self.pointer_tool.borrow().get_cursor("grab");
             self.renderer.set_cursor(cursor.as_ref());
         } else {

@@ -291,6 +291,7 @@ The defaults are listed in the [config.toml](config.toml).
 ### Pointer Tool <sup>0.23.0</sup>
 
 Annotations can be selected by click.
+This also works with the other tools, unless `select-with-any-tool` is disabled in the config, then they draw over annotations. <sup>NEXTRELEASE</sup>
 This will update the toolbar to the annotation's style and allow style changes.
 Style changes then apply only to the selected annotation, not to the style of a tool, the style toolbar is marked by a line on top. Undo reverts them.
 Newly created annotations can be autoselected if enabled in the config.
