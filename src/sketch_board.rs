@@ -1156,6 +1156,14 @@ impl SketchBoard {
         ToolUpdateResult::Unmodified
     }
 
+    /// Leaves the temporary pointer tool and shows the previous tool in the toolbar.
+    fn switch_back_to_tool(&mut self, previous_tool: Tools, sender: &ComponentSender<Self>) {
+        self.handle_toolbar_event(ToolbarEvent::ToolSelected(previous_tool), sender.clone());
+        sender
+            .output_sender()
+            .emit(SketchBoardOutput::ToolSwitchShortcut(previous_tool));
+    }
+
     fn handle_pointer_tool_click(
         &mut self,
         me: &MouseEventMsg,
@@ -1188,14 +1196,7 @@ impl SketchBoard {
             {
                 self.emit_shape_dimensions(sender, self.current_output_dimensions());
 
-                // switch back to previous tool
-                self.handle_toolbar_event(
-                    ToolbarEvent::ToolSelected(previous_tool),
-                    sender.clone(),
-                );
-                sender
-                    .output_sender()
-                    .emit(SketchBoardOutput::ToolSwitchShortcut(previous_tool));
+                self.switch_back_to_tool(previous_tool, sender);
                 self.active_tool
                     .borrow_mut()
                     .handle_event(ToolEvent::Input(InputEvent::Mouse(*me)))
@@ -1733,6 +1734,9 @@ impl SketchBoard {
                     self.renderer.remove_drawable(idx);
                     // without the drawable, also without a deleted crop
                     self.emit_shape_dimensions(&sender, self.current_output_dimensions());
+                    if let Some(previous_tool) = self.temporary_pointer_previous_tool {
+                        self.switch_back_to_tool(previous_tool, &sender);
+                    }
                     ToolUpdateResult::Redraw
                 } else {
                     ToolUpdateResult::Unmodified
