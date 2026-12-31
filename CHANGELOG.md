@@ -25,6 +25,7 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 ### Fixed
 
 - A crop also darkens annotations outside of the screenshot. [#867]
+- Deleting a drawable switches back from the temporary pointer to the previous tool, also in the toolbar. [#871]
 
 ### Contributors
 
@@ -34,6 +35,7 @@ Thanks to everyone who contributed to this release:
 - René D. Obermüller ([@RobertMueller2](https://github.com/RobertMueller2))
 - [@robertwidfen](https://github.com/robertwidfen)
 - [@DCaioP](https://github.com/DCaioP)
+- [@haksilabs](https://github.com/haksilabs)
 
 ## 0.23.1
 
@@ -242,5 +244,6 @@ Thanks to everyone who contributed to this release:
 [#853]: https://github.com/Satty-org/Satty/pull/853
 [#862]: https://github.com/Satty-org/Satty/pull/862
 [#867]: https://github.com/Satty-org/Satty/pull/867
+[#871]: https://github.com/Satty-org/Satty/pull/871
 
 <!-- --8<-- [end:changelog] -->
