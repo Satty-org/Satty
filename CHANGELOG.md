@@ -21,6 +21,7 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 - Gradients for line, arrow, rectangle and ellipse: `gradient` in `[style]` and per tool, and a gradient editor in the style toolbar. [#851]
 - `select-with-any-tool` option in `[general]`, set it to `false` to only select annotations with the pointer tool and draw over them with the other tools. [#872]
 - `zoom-touchpad-factor` and `pan-touchpad-step-size` options in `[general]` to configure zooming and panning with the touchpad. A negative step size pans in the direction of natural scrolling. [#880]
+- <kbd>Shift+V</kbd> (`toggle-select-with-any-tool`) or a right-click on the pointer button toggles `select-with-any-tool` at runtime, the button has a filled icon while only the pointer tool selects. [#873]
 
 ### Changed
 
@@ -253,6 +254,7 @@ Thanks to everyone who contributed to this release:
 [#867]: https://github.com/Satty-org/Satty/pull/867
 [#871]: https://github.com/Satty-org/Satty/pull/871
 [#872]: https://github.com/Satty-org/Satty/pull/872
+[#873]: https://github.com/Satty-org/Satty/pull/873
 [#875]: https://github.com/Satty-org/Satty/pull/875
 [#878]: https://github.com/Satty-org/Satty/pull/878
 [#880]: https://github.com/Satty-org/Satty/pull/880

@@ -57,6 +57,7 @@ initial-tool = "brush"
 # Change to true to automatically select newly created annotation (0.23.0)
 auto-select-new = false
 # Clicking an annotation selects it with any tool. Change to false to only select with the pointer tool and draw over annotations with the others (NEXTRELEASE)
+# The shortcut toggle-select-with-any-tool switches it until Satty is closed
 select-with-any-tool = true
 # The primary highlighter to use, the other is accessible by holding CTRL at the start of a highlight [possible values: block, freehand], deprecated since 0.23.0
 primary-highlighter = "block"
@@ -228,6 +229,7 @@ fill = true
 "Delete" = "delete-selection"
 "<Alt>Page_Up" = "raise-selection"
 "<Alt>Page_Down" = "lower-selection"
+"<Shift>v" = "toggle-select-with-any-tool"
 "Escape" = "run-actions-on-escape"
 "Return" = "run-actions-on-enter"
 "KP_Enter" = "run-actions-on-enter"
