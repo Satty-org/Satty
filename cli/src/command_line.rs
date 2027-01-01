@@ -137,7 +137,7 @@ pub struct CommandLine {
     /// Experimental feature: How many points to use for the brush smoothing
     /// algorithm.
     /// 0 disables smoothing.
-    /// The default value is 0 (disabled).
+    /// The default value is 5 (since NEXTRELEASE, before 0).
     #[arg(long)]
     pub brush_smooth_history_size: Option<usize>,
 

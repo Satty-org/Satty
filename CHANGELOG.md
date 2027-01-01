@@ -28,6 +28,8 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 - <kbd>Ctrl</kbd>+click on an annotation no longer draws over it, but selects it like a click without <kbd>Ctrl</kbd>, unless `select-with-any-tool` is disabled. This frees the binding for a future multi-select. [#872]
 - Bottom toolbar: the custom color and the gradient follow the palette, a right-click, a long click or the triangle on their buttons opens the color dialog, which had a separate button, or the gradient editor, and the dimensions are at the right end. [#875]
 - The second color shortcut after the palette, selects the gradient instead of the custom color, if the tool or annotation supports it. [#875]
+- Smoothing with `brush-smooth-history-size` no longer lags behind the pointer and keeps sharp corners, also with high values. Pen, highlighter and brush are drawn with curves instead of straight lines between the points, also without smoothing. [#TODO]
+- Strokes are smoothed by default, `brush-smooth-history-size` is now 5 instead of 0. Set it to 0 to disable smoothing. [#TODO]
 
 ### Fixed
 
