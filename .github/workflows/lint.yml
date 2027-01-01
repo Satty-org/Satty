@@ -8,6 +8,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -48,24 +51,14 @@ jobs:
       image: ghcr.io/gtk-rs/gtk4-rs/gtk4:latest
     steps:
       - name: Install dependencies
-        run: yum install -y gtk4-devel libadwaita-devel
+        run: yum install -y gtk4-devel libadwaita-devel make
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo doc --all-features --no-deps
-        env:
-          RUSTDOCFLAGS: -Dwarnings
-      # internal links only, same as `make check-rustdoc-links`; excluded are a
-      # link broken upstream in tracing's blanket impls and the workspace
-      # index.html, which --no-deps doesn't create
-      - uses: lycheeverse/lychee-action@v2
+      # lychee-action doesn't work in a container job
+      - uses: taiki-e/install-action@v2
         with:
-          args: >-
-            --offline
-            --no-progress
-            --index-files index.html
-            --exclude '/dispatcher#setting-the-default-subscriber$'
-            --exclude '/doc/index\.html$'
-            target/doc/
+          tool: lychee
+      - run: make check-rustdoc-links LYCHEE_ARGS=--no-progress
 
   usage:
     runs-on: ubuntu-latest
