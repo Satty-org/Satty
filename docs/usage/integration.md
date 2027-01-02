@@ -18,7 +18,7 @@ The following Hyprland binding will use slurp and grim to make the screenshot, c
 hl.bind(
     "Print",
     hl.dsp.exec_cmd(
-        'sh -c "grim -g \\"$(slurp -o -c \'#ff0000ff\')\\" -t ppm - | tee >(wl-copy --type image/png) | satty -f - --output-filename ~/Pictures/screenshot-%Y-%m-%d_%H-%M-%S.png"'
+        'bash -c "grim -g \\"$(slurp -o -c \'#ff0000ff\')\\" - | tee >(wl-copy --type image/png) | satty -f - --output-filename ~/Pictures/screenshot-%Y-%m-%d_%H-%M-%S.png"'
     ),
     { description = "Satty Screenshot" }
 )
@@ -37,7 +37,7 @@ hl.window_rule({
 })
 ```
 
-Please note we're using ppm in both examples. Compared to png, ppm is uncompressed and this can save time.
+The wlroots example continues to use PPM because it is faster, while Hyprland uses PNG so that the content matches the type passed to wl-copy.
 
 ### Other examples
 
