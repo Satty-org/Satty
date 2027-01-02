@@ -141,7 +141,7 @@ pub struct CommandLine {
     #[arg(long)]
     pub brush_smooth_history_size: Option<usize>,
 
-    /// Experimental feature (0.20.1): The zoom factor to use for the image.
+    /// Experimental feature (0.20.1): The zoom factor to use when zooming.
     /// 1.0 means no zoom.
     /// defaults to 1.1
     #[arg(long)]
