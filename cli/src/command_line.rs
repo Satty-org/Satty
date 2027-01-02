@@ -1,10 +1,17 @@
-use clap::{Parser, ValueEnum};
+use clap::{Command, CommandFactory, Parser, ValueEnum};
 use serde::Deserialize;
 use std::fmt::Display;
 use std::str::FromStr;
 
 #[derive(Parser, Debug)]
-#[command(author, version, about, long_about = None, name="satty")]
+#[command(
+    author,
+    version,
+    about,
+    long_about = None,
+    name = "satty",
+    after_help = "Options that duplicate a config option are deprecated and hidden, but still work. Use --set instead, --help-all shows them."
+)]
 pub struct CommandLine {
     /// Show manpage. Pipe to `man -l -`. (Exclusive option)
     #[arg(long, exclusive = true)]
@@ -19,41 +26,49 @@ pub struct CommandLine {
     #[arg(short, long)]
     pub config: Option<String>,
 
+    /// Set a config option, can be repeated (NEXTRELEASE).
+    /// NAME is the name with its section as in the config file, `general.` can be omitted, e.g. `zoom-factor=1.2` or `style.line.size=4`.
+    /// VALUE is a TOML value, quotes around strings can be omitted.
+    /// Overrides the config files, but not the other command line options.
+    #[arg(long, value_name = "NAME=VALUE")]
+    pub set: Vec<String>,
+
     /// Path to input image or `-` to read from stdin.
     /// Required unless --from_clipboard is provided.
     #[arg(
         short,
         long,
-        required_unless_present("from_clipboard"),
+        required_unless_present_any(["from_clipboard", "help_all"]),
         conflicts_with("from_clipboard")
     )]
     pub filename: Option<String>,
 
     /// Configure CLIPBOARD_COMMAND to read clipboard at startup to use instead of filename. (0.23.0)
     /// If CLIPBOARD_COMMAND missing, uses wl-paste. Required unless --filename is provided.
-    #[arg(long, required_unless_present("filename"), value_name="CLIPBOARD_COMMAND", conflicts_with("filename"), num_args = 0..=1, default_missing_value = "wl-paste -t image")]
+    #[arg(long, required_unless_present_any(["filename", "help_all"]), value_name="CLIPBOARD_COMMAND", conflicts_with("filename"), num_args = 0..=1, default_missing_value = "wl-paste -t image")]
     pub from_clipboard: Option<String>,
 
     /// set log level, note that this is not effective before config has been read (0.23.0)
     #[arg(long, value_enum)]
     pub log_level: Option<LogLevel>,
 
-    /// Start Satty in fullscreen mode. Since 0.20.1, takes optional parameter.
+    /// Start Satty in fullscreen mode. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    /// Since 0.20.1, takes optional parameter.
     /// --fullscreen without parameter is equivalent to --fullscreen current.
     /// Mileage may vary depending on compositor.
-    #[arg(long, num_args = 0..=1, default_missing_value = "current-screen", value_enum)]
+    #[arg(long, hide = true, num_args = 0..=1, default_missing_value = "current-screen", value_enum)]
     pub fullscreen: Option<Fullscreen>,
 
-    /// Resize to coordinates or use smart mode (0.20.1).
+    /// Resize to coordinates or use smart mode (0.20.1). Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
     /// --resize without parameter is equivalent to --resize smart
     ///
-    /// Possible values: `smart`, `WxH`
-    #[arg(long, num_args=0..=1, value_name="MODE|WIDTHxHEIGHT", default_missing_value = "smart", value_parser = Resize::from_str)]
+    /// Possible values: `smart`, `WxH`.
+    #[arg(long, hide = true, num_args=0..=1, value_name="MODE|WIDTHxHEIGHT", default_missing_value = "smart", value_parser = Resize::from_str)]
     pub resize: Option<Resize>,
 
-    /// Try to enforce floating (0.20.1).
+    /// Try to enforce floating (0.20.1). Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
     /// Mileage may vary depending on compositor.
-    #[arg(long)]
+    #[arg(long, hide = true)]
     pub floating_hack: bool,
 
     /// Filename to use for saving action or `-` to print to stdout. Omit to disable saving to file. Might contain format
@@ -62,136 +77,162 @@ pub struct CommandLine {
     #[arg(short, long)]
     pub output_filename: Option<String>,
 
-    /// Exit directly after save action. 0.21.0: changed to accommodate different triggers
-    #[arg(long, value_delimiter = ',', num_args=0.., default_missing_value = "all")]
+    /// Print help including the deprecated options (NEXTRELEASE).
+    // the same order as the built-in --help and --version, equal ones are sorted by name
+    #[arg(long, display_order = 999)]
+    pub help_all: bool,
+
+    /// Exit directly after a copy or save action. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    /// 0.21.0: changed to accommodate different triggers.
+    #[arg(long, hide = true, value_delimiter = ',', num_args=0.., default_missing_value = "all")]
     pub early_exit: Option<Vec<EarlyExitTriggers>>,
 
-    /// Radius of the rounded corners of rectangles in pixels
+    /// Radius of the rounded corners of rectangles in pixels. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
     /// (Defaults to 12) (0 disables rounded corners)
-    /// (0.23.0: renamed from --corner-roundness, which is still accepted)
-    #[arg(long, visible_alias = "corner-roundness")]
+    /// (0.23.0: renamed from --corner-roundness, which is still accepted).
+    #[arg(long, visible_alias = "corner-roundness", hide = true)]
     pub corner_radius: Option<f32>,
 
-    /// Select the tool on startup
-    #[arg(long, value_name = "TOOL", visible_alias = "init-tool")]
+    /// Select the tool on startup. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    #[arg(long, value_name = "TOOL", visible_alias = "init-tool", hide = true)]
     pub initial_tool: Option<Tools>,
 
-    /// Configure the command to be called on copy, for example `wl-copy`
-    #[arg(long)]
+    /// Configure the command to be called on copy, for example `wl-copy`. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    #[arg(long, hide = true)]
     pub copy_command: Option<String>,
 
-    /// Scale style size of tools using line width
-    #[arg(long)]
+    /// Scale style size of tools using line width. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    #[arg(long, hide = true)]
     pub annotation_size_factor: Option<f32>,
 
-    /// After copying the screenshot, save it to a file as well
-    #[arg(long)]
+    /// After copying the screenshot, save it to a file as well. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    #[arg(long, hide = true)]
     pub save_after_copy: bool,
 
-    /// Automatically copy to clipboard after every annotation change (0.21.0)
-    #[arg(long)]
+    /// Automatically copy to clipboard after every annotation change (0.21.0). Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    #[arg(long, hide = true)]
     pub auto_copy: bool,
 
-    /// Actions to perform when pressing Enter
-    #[arg(long, value_delimiter = ',')]
+    /// Actions to perform when pressing Enter. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    #[arg(long, value_delimiter = ',', hide = true)]
     pub actions_on_enter: Option<Vec<Action>>,
 
-    /// Actions to perform when pressing Escape
-    #[arg(long, value_delimiter = ',')]
+    /// Actions to perform when pressing Escape. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    #[arg(long, value_delimiter = ',', hide = true)]
     pub actions_on_escape: Option<Vec<Action>>,
 
-    /// Actions to perform when hitting the copy Button.
-    #[arg(long, value_delimiter = ',')]
+    /// Actions to perform when hitting the copy Button. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    #[arg(long, value_delimiter = ',', hide = true)]
     pub actions_on_right_click: Option<Vec<Action>>,
 
-    /// Hide toolbars by default
-    #[arg(short, long)]
+    /// Hide toolbars by default. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    #[arg(short, long, hide = true)]
     pub default_hide_toolbars: bool,
 
-    /// Experimental (since 0.20.0): Whether to toggle toolbars based on focus. Doesn't affect initial state.
-    #[arg(long)]
+    /// Experimental (since 0.20.0): Whether to toggle toolbars based on focus. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    /// Doesn't affect initial state.
+    #[arg(long, hide = true)]
     pub focus_toggles_toolbars: bool,
 
-    /// Experimental feature (since 0.20.0): Fill shapes by default
-    #[arg(long)]
+    /// Experimental feature (since 0.20.0): Fill shapes by default. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    #[arg(long, hide = true)]
     pub default_fill_shapes: bool,
 
-    /// Font family to use for text annotations
-    #[arg(long)]
+    /// Font family to use for text annotations. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    #[arg(long, hide = true)]
     pub font_family: Option<String>,
 
-    /// Font style to use for text annotations
-    #[arg(long)]
+    /// Font style to use for text annotations. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    #[arg(long, hide = true)]
     pub font_style: Option<String>,
 
-    /// Disable notifications
-    #[arg(long)]
+    /// Disable notifications. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    #[arg(long, hide = true)]
     pub disable_notifications: bool,
 
-    /// Disable the window decoration (title bar, borders, etc.)
+    /// Disable the window decoration (title bar, borders, etc.). Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
     /// Please note that the compositor has the final say in this.
-    /// Requires xdg-decoration-unstable-v1
-    #[arg(long)]
+    /// Requires xdg-decoration-unstable-v1.
+    #[arg(long, hide = true)]
     pub no_window_decoration: bool,
 
-    /// Experimental feature: How many points to use for the brush smoothing
-    /// algorithm.
+    /// Experimental feature: How many points to use for the brush smoothing algorithm. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
     /// 0 disables smoothing.
     /// The default value is 0 (disabled).
-    #[arg(long)]
+    #[arg(long, hide = true)]
     pub brush_smooth_history_size: Option<usize>,
 
-    /// Experimental feature (0.20.1): The zoom factor to use when zooming.
+    /// Experimental feature (0.20.1): The zoom factor to use when zooming. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
     /// 1.0 means no zoom.
-    /// defaults to 1.1
-    #[arg(long)]
+    /// defaults to 1.1.
+    #[arg(long, hide = true)]
     pub zoom_factor: Option<f32>,
 
-    /// Experimental feature (0.20.1): The pan step size to use when panning with arrow keys.
-    /// defaults to 50.0
-    #[arg(long)]
+    /// Experimental feature (0.20.1): The pan step size to use when panning with arrow keys. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    /// defaults to 50.0.
+    #[arg(long, hide = true)]
     pub pan_step_size: Option<f32>,
 
-    /// Experimental feature (0.20.1): The length to move the text when using the arrow keys.
-    /// defaults to 50.0
-    #[arg(long)]
+    /// Experimental feature (0.20.1): The length to move the text when using the arrow keys. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    /// defaults to 50.0.
+    #[arg(long, hide = true)]
     pub text_move_length: Option<f32>,
 
-    /// Experimental feature (0.20.1): Scale the default window size to fit different displays. Note that before 0.21.0 this is ignored with explicit resize.
-    #[arg(long)]
+    /// Experimental feature (0.20.1): Scale the default window size to fit different displays. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    /// Note that before 0.21.0 this is ignored with explicit resize.
+    #[arg(long, hide = true)]
     pub input_scale: Option<f32>,
 
-    /// Experimental feature (0.21.0): Set window title
-    #[arg(long)]
+    /// Experimental feature (0.21.0): Set window title. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    #[arg(long, hide = true)]
     pub title: Option<String>,
 
-    /// Experimental feature (0.21.0): Set toplevel app_id. Note that this has to match D-Bus well known name format, otherwise GTK does not accept it.
-    #[arg(long)]
+    /// Experimental feature (0.21.0): Set toplevel app_id. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    /// Note that this has to match D-Bus well known name format, otherwise GTK does not accept it.
+    #[arg(long, hide = true)]
     pub app_id: Option<String>,
 
-    /// Experimental feature (0.22.0): use preview thumbnail in notifications where available
-    #[arg(long)]
+    /// Experimental feature (0.22.0): use preview thumbnail in notifications where available. Deprecated since NEXTRELEASE. Will be removed in 0.27.0.
+    #[arg(long, hide = true)]
     pub notification_thumbnail: Option<NotificationThumbnail>,
 
     // --- deprecated options ---
-    /// Print profiling, deprecated since 0.23.0
-    /// Preferably use `log-level` option with at least `debug` instead
-    #[arg(long)]
+    /// Print profiling. Deprecated since 0.23.0. Will be removed in 0.27.0.
+    /// Preferably use `log-level` option with at least `debug` instead.
+    #[arg(long, hide = true)]
     pub profile_startup: bool,
 
-    /// The primary highlighter to use, secondary is accessible with CTRL, deprecated since 0.23.0
-    #[arg(long)]
+    /// The primary highlighter to use, secondary is accessible with CTRL. Deprecated since 0.23.0. Will be removed in 0.27.0.
+    #[arg(long, hide = true)]
     pub primary_highlighter: Option<Highlighters>,
 
-    /// Right click to copy, deprecated since 0.19.0
+    /// Right click to copy. Deprecated since 0.19.0. Will be removed in 0.27.0.
     /// Preferably use the `action_on_right_click` option instead.
-    #[arg(long)]
+    #[arg(long, hide = true)]
     pub right_click_copy: bool,
-    /// Action to perform when pressing Enter, deprecated since 0.19.0
+    /// Action to perform when pressing Enter. Deprecated since 0.19.0. Will be removed in 0.27.0.
     /// Preferably use the `actions_on_enter` option instead.
-    #[arg(long, value_delimiter = ',')]
+    #[arg(long, value_delimiter = ',', hide = true)]
     pub action_on_enter: Option<Action>,
     // ---
+}
+
+impl CommandLine {
+    /// The command with the hidden options shown in a section of their own, for `--help-all`.
+    pub fn command_with_deprecated() -> Command {
+        Self::command()
+            .mut_args(|arg| {
+                if arg.is_hide_set() {
+                    arg.hide(false).help_heading("Deprecated options")
+                } else {
+                    arg
+                }
+            })
+            .after_help(
+                "Use --set instead of the deprecated options that have a matching config option. \
+                 Using a deprecated option logs a warning with its replacement.",
+            )
+    }
 }
 
 #[derive(Debug, Deserialize, Clone, Copy, ValueEnum, PartialEq, Eq, PartialOrd, Ord)]
@@ -260,7 +301,9 @@ impl FromStr for Resize {
         match s.as_str() {
             "smart" => Ok(Resize::Smart),
             _ => {
-                let (w, h) = s.split_once('x').ok_or("Expected size=WxH")?;
+                let (w, h) = s
+                    .split_once('x')
+                    .ok_or("Expected `smart` or `WIDTHxHEIGHT`")?;
                 let w: i32 = w.parse().map_err(|_| "Invalid width".to_string())?;
                 let h: i32 = h.parse().map_err(|_| "Invalid height".to_string())?;
                 Ok(Resize::Size {

@@ -22,12 +22,16 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 - `select-with-any-tool` option in `[general]`, set it to `false` to only select annotations with the pointer tool and draw over them with the other tools. [#872]
 - `zoom-touchpad-factor` and `pan-touchpad-step-size` options in `[general]` to configure zooming and panning with the touchpad. A negative step size pans in the direction of natural scrolling. [#880]
 - <kbd>Shift+V</kbd> (`toggle-select-with-any-tool`) or a right-click on the pointer button toggles `select-with-any-tool` at runtime, the button has a filled icon while only the pointer tool selects. [#873]
+- `--set NAME=VALUE` sets any config option on the command line, e.g. `--set zoom-factor=1.2` or `--set style.line.size=4`. [#887]
+- Short forms in the config, also handy with `--set`: `resize = "800x600"` or `"smart"`, lists separated by commas for `early-exit`, `actions-on-enter`, `actions-on-escape` and `actions-on-right-click`, e.g. `early-exit = "copy,save"`, and `aspect-ratios = "16:9,4:3"`. [#888]
+- `--help-all` prints the help including the deprecated command line options. [#889]
 
 ### Changed
 
 - <kbd>Ctrl</kbd>+click on an annotation no longer draws over it, but selects it like a click without <kbd>Ctrl</kbd>, unless `select-with-any-tool` is disabled. This frees the binding for a future multi-select. [#872]
 - Bottom toolbar: the custom color and the gradient follow the palette, a right-click, a long click or the triangle on their buttons opens the color dialog, which had a separate button, or the gradient editor, and the dimensions are at the right end. [#875]
 - The second color shortcut after the palette, selects the gradient instead of the custom color, if the tool or annotation supports it. [#875]
+- Command line options that only duplicate an option of the config file are deprecated and hidden from the help, the man page and the shell completions. They still work, but log a warning, and will be removed in 0.27.0, use `--set` instead. [#889]
 
 ### Fixed
 
@@ -35,6 +39,7 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 - Deleting a drawable switches back from the temporary pointer to the previous tool, also in the toolbar. [#871]
 - The custom color dialog grows to fit the color editor opened with "+" instead of cutting it off, a workaround for a [GTK bug](https://gitlab.gnome.org/GNOME/gtk/-/work_items/8424). [#878]
 - Only the left mouse button draws, selects and moves annotations. The right one only runs `actions-on-right-click`, panning with the middle one no longer selects annotations, and extra buttons like back and forward are ignored. [#886]
+- `early-exit = false` and `fullscreen = false` in the user config override the system wide config. [#887]
 
 ### Contributors
 
@@ -260,5 +265,8 @@ Thanks to everyone who contributed to this release:
 [#878]: https://github.com/Satty-org/Satty/pull/878
 [#880]: https://github.com/Satty-org/Satty/pull/880
 [#886]: https://github.com/Satty-org/Satty/pull/886
+[#887]: https://github.com/Satty-org/Satty/pull/887
+[#888]: https://github.com/Satty-org/Satty/pull/888
+[#889]: https://github.com/Satty-org/Satty/pull/889
 
 <!-- --8<-- [end:changelog] -->

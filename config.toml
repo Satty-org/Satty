@@ -12,7 +12,9 @@ fullscreen = false
 #fullscreen = "current-screen"
 
 # resize initially (0.20.1)
-resize = { mode = "smart" }
+# the short form "smart" or "WIDTHxHEIGHT" is possible since NEXTRELEASE
+resize = "smart"
+# resize = "2000x800"
 # resize = { mode = "size", width = 2000, height = 800 }
 
 # try to have the window float (0.20.1). This may depend on the compositor.
@@ -38,6 +40,8 @@ disable-notifications = false
 early-exit = ["all"]
 # is equivalent to both
 # early-exit = ["copy", "save", "save-as"]
+# or, since NEXTRELEASE, separated by commas
+# early-exit = "copy,save,save-as"
 # early-exit = true
 
 # Change to true to automatically copy to clipboard after every annotation change (0.21.0)
@@ -62,7 +66,8 @@ select-with-any-tool = true
 # The primary highlighter to use, the other is accessible by holding CTRL at the start of a highlight [possible values: block, freehand], deprecated since 0.23.0
 primary-highlighter = "block"
 # Aspect ratios used when holding Shift while drawing - also matches inverse aspect ratios
-aspect-ratios = [[1, 1], [1, 2], [5, 4], [4, 3], [7, 5], [3, 2], [16, 9]]
+# the short form "WIDTH:HEIGHT" is possible since NEXTRELEASE, before it was [WIDTH, HEIGHT]
+aspect-ratios = ["1:1", "1:2", "5:4", "4:3", "7:5", "3:2", "16:9"]
 # Scale the sizes of the tools using line widths or font sizes (pen, brush, highlighter,
 # line, arrow, rectangle, ellipse, text, marker), applied once at startup (changed in 0.23.0)
 annotation-size-factor = 1
@@ -70,6 +75,7 @@ annotation-size-factor = 1
 brush-smooth-history-size = 10
 
 # Actions to trigger on right click (order is important)
+# Since NEXTRELEASE also separated by commas, e.g. "save-to-clipboard,exit", also for the other actions-on-*
 # [possible values: save-to-clipboard, save-to-file, save-to-file-as, copy-filepath-to-clipboard, exit]
 actions-on-right-click = []
 # Actions to trigger on Enter key (order is important)
