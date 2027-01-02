@@ -98,6 +98,8 @@ dms screenshot --stdout | satty -f -
 
 <!-- --8<-- [end:usage] -->
 
+The [integration examples](https://satty-org.github.io/Satty/usage/integration/) are in the documentation.
+
 ## Configuration
 
 See [config.toml](config.toml) for the configuration.
@@ -392,10 +394,6 @@ You can discover styleable elements by using the GTK inspector with env variable
 
 Satty supports IME <sup>0.20.0</sup> via GTK with and without preediting. Please note, at this point Satty has no proper fallback font handling so the font used needs to contain the entered glyphs.
 <!-- --8<-- [end:ime] -->
-
-### Integration
-
-The [integration examples](https://satty-org.github.io/Satty/usage/integration/) are in the documentation.
 
 <!-- --8<-- [start:build] -->
 ## Build from source
