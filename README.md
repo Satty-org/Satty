@@ -111,7 +111,18 @@ The search order for configuration files is:
 - system wide config (`$XDG_CONFIG_DIRS/satty/config.toml`, usually `/etc/xdg/satty/config.toml`) if present <sup>0.23.0</sup>
 - user config (`$XDG_CONFIG_HOME/satty/config.toml`, usually `$HOME/.config/satty/config.toml`) if present
 - config specified in command line, if any. Please note: in this case Satty ignores the former two files, and a file not found error on the given config file becomes fatal
-- command line options
+- `--set NAME=VALUE` on the command line <sup>NEXTRELEASE</sup>
+- other command line options
+
+`--set` can be repeated and sets any option of the config file by its name with the section, only `general.` can be omitted.
+The value is a TOML value, quotes around strings can be omitted:
+
+```sh
+satty -f image.png --set zoom-factor=1.2 --set style.line.color=#ff0000
+satty -f image.png --set actions-on-enter=save-to-file,exit --set early-exit=copy,save
+# quote for the shell where needed
+satty -f image.png --set 'copy-command=wl-copy --type image/png'
+```
 
 <!-- --8<-- [end:config-search] -->
 
