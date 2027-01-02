@@ -5,7 +5,7 @@ use super::{
 use crate::tools::drag_box::{DragBox, draw_center_marker};
 use crate::{
     math::{self, Vec2D},
-    sketch_board::{MouseButton, MouseEventMsg, MouseEventType, SketchBoardInput},
+    sketch_board::{MouseEventMsg, MouseEventType, SketchBoardInput},
     style::Style,
     tools::Cow,
 };
@@ -435,10 +435,6 @@ impl Tool for PixelateTool {
     fn handle_mouse_event(&mut self, event: MouseEventMsg) -> ToolUpdateResult {
         match event.type_ {
             MouseEventType::BeginDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 // start new
                 self.pixelate = Some(Pixelate {
                     origin: event.pos,
@@ -455,10 +451,6 @@ impl Tool for PixelateTool {
                 ToolUpdateResult::Redraw
             }
             MouseEventType::EndDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 self.clear_cursor();
                 if let Some(a) = &mut self.pixelate {
                     a.calculate_shape(self.sender.as_ref().unwrap(), &event);
@@ -478,10 +470,6 @@ impl Tool for PixelateTool {
                 }
             }
             MouseEventType::UpdateDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 if let Some(a) = &mut self.pixelate {
                     if event.pos == Vec2D::zero() {
                         return ToolUpdateResult::Unmodified;

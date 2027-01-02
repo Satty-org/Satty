@@ -7,7 +7,7 @@ use serde::Deserialize;
 use crate::{
     configuration::APP_CONFIG,
     math::Vec2D,
-    sketch_board::{KeyEventMsg, MouseButton, MouseEventMsg, MouseEventType, SketchBoardInput},
+    sketch_board::{KeyEventMsg, MouseEventMsg, MouseEventType, SketchBoardInput},
     style::Style,
 };
 
@@ -185,10 +185,6 @@ impl Tool for BrushTool {
     fn handle_mouse_event(&mut self, event: MouseEventMsg) -> ToolUpdateResult {
         match event.type_ {
             MouseEventType::BeginDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 let Some(brush) = &mut self.drawable else {
                     return ToolUpdateResult::Unmodified;
                 };
@@ -196,9 +192,6 @@ impl Tool for BrushTool {
                 ToolUpdateResult::Redraw
             }
             MouseEventType::UpdateDrag | MouseEventType::EndDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
                 let Some(brush) = &mut self.drawable else {
                     return ToolUpdateResult::Unmodified;
                 };
@@ -231,9 +224,6 @@ impl Tool for BrushTool {
                 ToolUpdateResult::Commit(result)
             }
             MouseEventType::Click => {
-                if event.button != MouseButton::Primary {
-                    return ToolUpdateResult::Unmodified;
-                }
                 self.drawable = Some(BrushDrawable {
                     mode: self.mode,
                     start_point: event.pos,

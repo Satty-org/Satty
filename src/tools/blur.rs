@@ -13,7 +13,7 @@ use crate::tools::{SelectionType, SpotlightData};
 use crate::{
     configuration::APP_CONFIG,
     math::{self, Vec2D},
-    sketch_board::{MouseButton, MouseEventMsg, MouseEventType, SketchBoardInput},
+    sketch_board::{MouseEventMsg, MouseEventType, SketchBoardInput},
     style::Style,
     tools::{RenderingMode, hit_test_ellipse, hit_test_rectangle},
 };
@@ -392,10 +392,6 @@ impl Tool for BlurTool {
     fn handle_mouse_event(&mut self, event: MouseEventMsg) -> ToolUpdateResult {
         match event.type_ {
             MouseEventType::BeginDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 // start new
                 self.blur = Some(Blur {
                     is_spotlight: self.is_spotlight,
@@ -416,10 +412,6 @@ impl Tool for BlurTool {
                 ToolUpdateResult::Redraw
             }
             MouseEventType::EndDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 if let Some(a) = &mut self.blur {
                     a.editing = false;
                     if event.pos == Vec2D::zero() {
@@ -444,10 +436,6 @@ impl Tool for BlurTool {
             }
 
             MouseEventType::UpdateDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 if let Some(a) = &mut self.blur {
                     if event.pos == Vec2D::zero() {
                         return ToolUpdateResult::Unmodified;

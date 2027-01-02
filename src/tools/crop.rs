@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{
     math::{self, Vec2D},
-    sketch_board::{MouseButton, MouseEventMsg, MouseEventType, SketchBoardInput},
+    sketch_board::{MouseEventMsg, MouseEventType, SketchBoardInput},
     tools::{RenderingMode, drag_box::draw_rect_marker, hit_test_rectangle},
 };
 use anyhow::Result;
@@ -380,7 +380,7 @@ impl Tool for CropTool {
 
     fn handle_mouse_event(&mut self, event: MouseEventMsg) -> ToolUpdateResult {
         match event.type_ {
-            MouseEventType::BeginDrag if event.button == MouseButton::Primary => {
+            MouseEventType::BeginDrag => {
                 self.dragging = true;
                 self.crop = Some(Crop {
                     origin: event.pos,
@@ -394,7 +394,7 @@ impl Tool for CropTool {
                 });
                 ToolUpdateResult::Redraw
             }
-            MouseEventType::EndDrag if event.button == MouseButton::Primary => {
+            MouseEventType::EndDrag => {
                 self.dragging = false;
                 let Some(crop) = &mut self.crop else {
                     return ToolUpdateResult::Unmodified;
@@ -414,7 +414,7 @@ impl Tool for CropTool {
                 self.crop = None;
                 ToolUpdateResult::Commit(result)
             }
-            MouseEventType::UpdateDrag if event.button == MouseButton::Primary => {
+            MouseEventType::UpdateDrag => {
                 if event.pos == Vec2D::zero() {
                     return ToolUpdateResult::Unmodified;
                 }

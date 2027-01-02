@@ -4,7 +4,7 @@ use relm4::{Sender, gtk::gdk::Key};
 
 use crate::{
     math::{self, Vec2D},
-    sketch_board::{MouseButton, MouseEventMsg, MouseEventType, SketchBoardInput},
+    sketch_board::{MouseEventMsg, MouseEventType, SketchBoardInput},
     style::Style,
     tools::hit_test_ellipse,
 };
@@ -193,10 +193,6 @@ impl Tool for EllipseTool {
     fn handle_mouse_event(&mut self, event: MouseEventMsg) -> ToolUpdateResult {
         match event.type_ {
             MouseEventType::BeginDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 // start new
                 self.ellipse = Some(Ellipse {
                     origin: event.pos,
@@ -210,10 +206,6 @@ impl Tool for EllipseTool {
                 ToolUpdateResult::Redraw
             }
             MouseEventType::EndDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 if let Some(ellipse) = &mut self.ellipse {
                     ellipse.editing = false;
                     if event.pos == Vec2D::zero() {
@@ -230,10 +222,6 @@ impl Tool for EllipseTool {
                 }
             }
             MouseEventType::UpdateDrag => {
-                if event.button == MouseButton::Middle {
-                    return ToolUpdateResult::Unmodified;
-                }
-
                 if let Some(ellipse) = &mut self.ellipse {
                     if event.pos == Vec2D::zero() {
                         return ToolUpdateResult::Unmodified;

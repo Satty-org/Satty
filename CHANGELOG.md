@@ -34,6 +34,7 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 - A crop also darkens annotations outside of the screenshot. [#867]
 - Deleting a drawable switches back from the temporary pointer to the previous tool, also in the toolbar. [#871]
 - The custom color dialog grows to fit the color editor opened with "+" instead of cutting it off, a workaround for a [GTK bug](https://gitlab.gnome.org/GNOME/gtk/-/work_items/8424). [#878]
+- Only the left mouse button draws, selects and moves annotations. The right one only runs `actions-on-right-click`, panning with the middle one no longer selects annotations, and extra buttons like back and forward are ignored. [#886]
 
 ### Contributors
 
@@ -258,5 +259,6 @@ Thanks to everyone who contributed to this release:
 [#875]: https://github.com/Satty-org/Satty/pull/875
 [#878]: https://github.com/Satty-org/Satty/pull/878
 [#880]: https://github.com/Satty-org/Satty/pull/880
+[#886]: https://github.com/Satty-org/Satty/pull/886
 
 <!-- --8<-- [end:changelog] -->
