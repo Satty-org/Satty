@@ -1,5 +1,6 @@
 use super::SelectionType;
 use femtovg::{FontId, LineJoin, Paint, Path};
+use perfect_freehand::{InputPoint, StrokeOptions, get_stroke};
 use serde::Deserialize;
 
 use crate::{
@@ -97,6 +98,39 @@ impl BrushDrawable {
         }
     }
 
+    /// The brush gets thinner the faster it is moved, so it is drawn as filled outline.
+    fn draw_brush(&self, canvas: &mut femtovg::Canvas<femtovg::renderer::OpenGl>) {
+        let outline = brush_outline(&self.points, self.style.line_width());
+        let Some(&last) = outline.last() else {
+            return;
+        };
+        // curves from middle to middle, closed
+        let mut path = Path::new();
+        let mut previous = self.start_point + last;
+        let first = self.start_point + outline[0];
+        let middle = (previous + first) * 0.5;
+        path.move_to(middle.x, middle.y);
+        previous = first;
+        for &p in outline[1..].iter().chain([&outline[0]]) {
+            let p = self.start_point + p;
+            let middle = (previous + p) * 0.5;
+            path.quad_to(previous.x, previous.y, middle.x, middle.y);
+            previous = p;
+        }
+        path.close();
+
+        // soft edge: blurred shadow in the stroke color under the stroke;
+        // femtovg's blur is exact only up to 16, larger values get clamped
+        let mut color = self.style.paint_color();
+        canvas.save();
+        canvas.set_shadow_color(color);
+        canvas.set_shadow_blur(self.style.line_width().min(16.0));
+        canvas.set_shadow_offset(0.0, 0.0);
+        color.a *= 0.8;
+        canvas.fill_path(&path, &Paint::color(color));
+        canvas.restore();
+    }
+
     // a single segment is handled like a line: its bounds are start and end
     fn is_line(&self) -> bool {
         self.points.len() == 1
@@ -116,6 +150,7 @@ impl Drawable for BrushDrawable {
         let line_width = self.style.line_width();
         let mut margin = line_width / 2.0;
         if self.mode == BrushMode::Brush {
+            margin *= BRUSH_MAX_WIDTH;
             // the soft edge, see draw()
             margin += line_width.min(16.0);
         }
@@ -163,6 +198,11 @@ impl Drawable for BrushDrawable {
         _font: FontId,
         _bounds: (Vec2D, Vec2D),
     ) -> anyhow::Result<()> {
+        if self.mode == BrushMode::Brush {
+            self.draw_brush(canvas);
+            return Ok(());
+        }
+
         let mut path = Path::new();
         let start_point = self.start_point;
         path.move_to(start_point.x, start_point.y);
@@ -174,22 +214,8 @@ impl Drawable for BrushDrawable {
             add_curve(&mut path, start_point, &self.points);
         }
 
-        let mut paint = Paint::from(self.style).with_line_join(LineJoin::Round);
-
-        canvas.save();
-        if self.mode == BrushMode::Brush {
-            // soft edge: blurred shadow in the stroke color under the stroke;
-            // femtovg's blur is exact only up to 16, larger values get clamped
-            let blur = self.style.line_width().min(16.0);
-            let mut color = self.style.paint_color();
-            canvas.set_shadow_color(color);
-            canvas.set_shadow_blur(blur);
-            canvas.set_shadow_offset(0.0, 0.0);
-            color.a *= 0.8;
-            paint.set_color(color);
-        }
+        let paint = Paint::from(self.style).with_line_join(LineJoin::Round);
         canvas.stroke_path(&path, &paint);
-        canvas.restore();
 
         Ok(())
     }
@@ -257,7 +283,11 @@ impl Tool for BrushTool {
                 self.drawable = Some(BrushDrawable {
                     mode: self.mode,
                     start_point: event.pos,
-                    smoother: Smoother::new(APP_CONFIG.read().brush_smooth_history_size()),
+                    smoother: Smoother::new(match self.mode {
+                        // has its own smoothing, see brush_outline()
+                        BrushMode::Brush => 0,
+                        _ => APP_CONFIG.read().brush_smooth_history_size(),
+                    }),
                     points: vec![],
                     drawing_straight: false,
                     style: self.style,
@@ -298,6 +328,53 @@ impl Tool for BrushTool {
     fn set_sender(&mut self, sender: Sender<SketchBoardInput>) {
         self.sender = Some(sender);
     }
+}
+
+/// The widest the brush gets, relative to the line width.
+const BRUSH_MAX_WIDTH: f32 = 1.91;
+
+/// The outline of a brush stroke from zero through `points`. Depending on the speed it is
+/// between 0.6 and 1.9 times the `line_width` wide. Uses the same library and values as
+/// the variable width of Excalidraw.
+fn brush_outline(points: &[Vec2D], line_width: f32) -> Vec<Vec2D> {
+    // the distance of points, relative to the line width, that gives the line width
+    const STRAIGHT_STEP: f32 = 0.78;
+
+    let options = StrokeOptions {
+        size: Some(line_width.into()),
+        thinning: Some(0.6),
+        smoothing: Some(0.5),
+        streamline: Some(0.5),
+        easing: Some(|t| (t * std::f64::consts::FRAC_PI_2).sin()),
+        simulate_pressure: Some(true),
+        last: Some(true),
+        ..Default::default()
+    };
+
+    let input = |p: Vec2D| InputPoint::Array([p.x.into(), p.y.into()], None);
+    let mut inputs = vec![input(Vec2D::zero())];
+    let mut previous = Vec2D::zero();
+    for (i, &p) in points.iter().enumerate() {
+        // A straight segment is between corners, see mark_corner(). It is as
+        // wide as the line width, a single long step would be drawn thin.
+        let from_corner = i == 0 || (i >= 2 && points[i - 1] == points[i - 2]);
+        let to_corner = points.get(i + 1).is_none_or(|&next| next == p);
+        if from_corner && to_corner {
+            let steps = (p.distance_to(previous) / (line_width * STRAIGHT_STEP))
+                .round()
+                .max(1.0) as usize;
+            for n in 1..steps {
+                inputs.push(input(previous + (p - previous) * (n as f32 / steps as f32)));
+            }
+        }
+        inputs.push(input(p));
+        previous = p;
+    }
+
+    get_stroke(&inputs, &options)
+        .iter()
+        .map(|&[x, y]| Vec2D::new(x as f32, y as f32))
+        .collect()
 }
 
 /// Whether the direction changes by more than the angle with the cosine `min_cos`
@@ -486,5 +563,27 @@ mod tests {
         }
         // doubled, so it is drawn as corner
         assert_eq!(brush.points[..2], [Vec2D::new(100.0, 0.0); 2]);
+    }
+
+    #[test]
+    fn brush_width_depends_on_speed() {
+        let width = |points: &[Vec2D]| {
+            // in the middle, without the ends
+            let ys = brush_outline(points, 10.0)
+                .into_iter()
+                .filter(|p| (80.0..120.0).contains(&p.x))
+                .map(|p| p.y.abs());
+            2.0 * ys.fold(0.0, f32::max)
+        };
+        let stroke = |step: usize| -> Vec<_> {
+            (1..=200 / step)
+                .map(|i| Vec2D::new((i * step) as f32, 0.0))
+                .collect()
+        };
+        let (slow, fast) = (width(&stroke(1)), width(&stroke(20)));
+        let straight = width(&[Vec2D::new(200.0, 0.0)]);
+        assert!(slow > 15.0 && slow <= 10.0 * BRUSH_MAX_WIDTH, "{slow}");
+        assert!(fast < 7.0, "{fast}");
+        assert!((straight - 10.0).abs() < 1.0, "{straight}");
     }
 }

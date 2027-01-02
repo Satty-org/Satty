@@ -30,6 +30,7 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 - The second color shortcut after the palette, selects the gradient instead of the custom color, if the tool or annotation supports it. [#875]
 - Smoothing with `brush-smooth-history-size` no longer lags behind the pointer and keeps sharp corners, also with high values. Pen, highlighter and brush are drawn with curves instead of straight lines between the points, also without smoothing. [#TODO]
 - Strokes are smoothed by default, `brush-smooth-history-size` is now 5 instead of 0. Set it to 0 to disable smoothing. [#TODO]
+- The brush gets thinner the faster it is moved, like in Excalidraw. It has its own smoothing, `brush-smooth-history-size` only applies to pen and highlighter. [#TODO]
 
 ### Fixed
 
