@@ -25,6 +25,8 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 ### Changed
 
 - <kbd>Ctrl</kbd>+click on an annotation no longer draws over it, but selects it like a click without <kbd>Ctrl</kbd>, unless `select-with-any-tool` is disabled. This frees the binding for a future multi-select. [#872]
+- Bottom toolbar: the custom color and the gradient follow the palette, a right-click, a long click or the triangle on their buttons opens the color dialog, which had a separate button, or the gradient editor, and the dimensions are at the right end. [#875]
+- The second color shortcut after the palette, selects the gradient instead of the custom color, if the tool or annotation supports it. [#875]
 
 ### Fixed
 
@@ -251,6 +253,7 @@ Thanks to everyone who contributed to this release:
 [#867]: https://github.com/Satty-org/Satty/pull/867
 [#871]: https://github.com/Satty-org/Satty/pull/871
 [#872]: https://github.com/Satty-org/Satty/pull/872
+[#875]: https://github.com/Satty-org/Satty/pull/875
 [#878]: https://github.com/Satty-org/Satty/pull/878
 [#880]: https://github.com/Satty-org/Satty/pull/880
 
