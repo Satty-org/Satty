@@ -66,8 +66,8 @@ aspect-ratios = [[1, 1], [1, 2], [5, 4], [4, 3], [7, 5], [3, 2], [16, 9]]
 # Scale the sizes of the tools using line widths or font sizes (pen, brush, highlighter,
 # line, arrow, rectangle, ellipse, text, marker), applied once at startup (changed in 0.23.0)
 annotation-size-factor = 1
-# experimental feature: adjust history size for brush input smoothing (0: disabled, default: 0, try e.g. 5 or 10)
-brush-smooth-history-size = 10
+# experimental feature: adjust history size for pen and highlighter input smoothing (0: disabled, default: 5 since NEXTRELEASE, before 0)
+brush-smooth-history-size = 5
 
 # Actions to trigger on right click (order is important)
 # [possible values: save-to-clipboard, save-to-file, save-to-file-as, copy-filepath-to-clipboard, exit]

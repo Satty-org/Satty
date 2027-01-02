@@ -106,7 +106,7 @@ Modern Screenshot Annotation.
 :   Disable the window decoration (title bar, borders, etc.) Please note that the compositor has the final say in this. Requires xdg-decoration-unstable-v1
 
 `--brush-smooth-history-size <BRUSH_SMOOTH_HISTORY_SIZE>`
-:   Experimental feature: How many points to use for the brush smoothing algorithm. 0 disables smoothing. The default value is 0 (disabled)
+:   Experimental feature: How many points to use for the smoothing of pen and highlighter. 0 disables smoothing. The default value is 5 (since NEXTRELEASE, before 0)
 
 `--zoom-factor <ZOOM_FACTOR>`
 :   Experimental feature (0.20.1): The zoom factor to use when zooming. 1.0 means no zoom. defaults to 1.1

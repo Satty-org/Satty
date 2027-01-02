@@ -1124,6 +1124,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "perfect_freehand"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a9fa6a5c34a2260773ed097c04182ceb594bb46178200d07b46cd16ac3ca4b0d"
+
+[[package]]
 name = "pin-project-lite"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1404,6 +1410,7 @@ dependencies = [
  "hex_color",
  "image",
  "libloading 0.9.1",
+ "perfect_freehand",
  "relm4",
  "relm4-icons",
  "relm4-icons-build",

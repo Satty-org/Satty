@@ -134,10 +134,10 @@ pub struct CommandLine {
     #[arg(long)]
     pub no_window_decoration: bool,
 
-    /// Experimental feature: How many points to use for the brush smoothing
-    /// algorithm.
+    /// Experimental feature: How many points to use for the smoothing of pen
+    /// and highlighter.
     /// 0 disables smoothing.
-    /// The default value is 0 (disabled).
+    /// The default value is 5 (since NEXTRELEASE, before 0).
     #[arg(long)]
     pub brush_smooth_history_size: Option<usize>,
 
