@@ -19,6 +19,13 @@ pub struct CommandLine {
     #[arg(short, long)]
     pub config: Option<String>,
 
+    /// Set a config option, can be repeated (NEXTRELEASE).
+    /// NAME is the name with its section as in the config file, `general.` can be omitted, e.g. `zoom-factor=1.2` or `style.line.size=4`.
+    /// VALUE is a TOML value, quotes around strings can be omitted.
+    /// Overrides the config files, but not the other command line options.
+    #[arg(long, value_name = "NAME=VALUE")]
+    pub set: Vec<String>,
+
     /// Path to input image or `-` to read from stdin.
     /// Required unless --from_clipboard is provided.
     #[arg(

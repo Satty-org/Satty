@@ -22,6 +22,7 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 - `select-with-any-tool` option in `[general]`, set it to `false` to only select annotations with the pointer tool and draw over them with the other tools. [#872]
 - `zoom-touchpad-factor` and `pan-touchpad-step-size` options in `[general]` to configure zooming and panning with the touchpad. A negative step size pans in the direction of natural scrolling. [#880]
 - <kbd>Shift+V</kbd> (`toggle-select-with-any-tool`) or a right-click on the pointer button toggles `select-with-any-tool` at runtime, the button has a filled icon while only the pointer tool selects. [#873]
+- `--set NAME=VALUE` sets any config option on the command line, e.g. `--set zoom-factor=1.2` or `--set style.line.size=4`. [#887]
 
 ### Changed
 
@@ -35,6 +36,7 @@ Please add link(s) to PR(s) as [#N] to the end of each entry, and add a link tar
 - Deleting a drawable switches back from the temporary pointer to the previous tool, also in the toolbar. [#871]
 - The custom color dialog grows to fit the color editor opened with "+" instead of cutting it off, a workaround for a [GTK bug](https://gitlab.gnome.org/GNOME/gtk/-/work_items/8424). [#878]
 - Only the left mouse button draws, selects and moves annotations. The right one only runs `actions-on-right-click`, panning with the middle one no longer selects annotations, and extra buttons like back and forward are ignored. [#886]
+- `early-exit = false` and `fullscreen = false` in the user config override the system wide config. [#887]
 
 ### Contributors
 
@@ -260,5 +262,6 @@ Thanks to everyone who contributed to this release:
 [#878]: https://github.com/Satty-org/Satty/pull/878
 [#880]: https://github.com/Satty-org/Satty/pull/880
 [#886]: https://github.com/Satty-org/Satty/pull/886
+[#887]: https://github.com/Satty-org/Satty/pull/887
 
 <!-- --8<-- [end:changelog] -->
