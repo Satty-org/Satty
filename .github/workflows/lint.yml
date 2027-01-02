@@ -8,6 +8,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -48,15 +51,14 @@ jobs:
       image: ghcr.io/gtk-rs/gtk4-rs/gtk4:latest
     steps:
       - name: Install dependencies
-        run: yum install -y gtk4-devel libadwaita-devel
+        run: yum install -y gtk4-devel libadwaita-devel make
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo install cargo-deadlinks
-      - run: cargo doc -p tracing --no-deps
-      - run: cargo deadlinks
-      - run: cargo doc --all-features --no-deps
-        env:
-          RUSTDOCFLAGS: -Dwarnings
+      # lychee-action doesn't work in a container job
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: lychee
+      - run: make check-rustdoc-links LYCHEE_ARGS=--no-progress
 
   usage:
     runs-on: ubuntu-latest
