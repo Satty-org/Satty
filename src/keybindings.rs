@@ -34,6 +34,7 @@ pub enum ShortcutCommand {
     DeleteSelection,
     RaiseSelection,
     LowerSelection,
+    ToggleSelectWithAnyTool,
     RunConfiguredActions(ActionTrigger),
 
     // top toolbar
@@ -71,6 +72,7 @@ impl fmt::Display for ShortcutCommand {
             ShortcutCommand::DeleteSelection => "delete-selection",
             ShortcutCommand::RaiseSelection => "raise-selection",
             ShortcutCommand::LowerSelection => "lower-selection",
+            ShortcutCommand::ToggleSelectWithAnyTool => "toggle-select-with-any-tool",
             ShortcutCommand::RunConfiguredActions(ActionTrigger::Escape) => "run-actions-on-escape",
             ShortcutCommand::RunConfiguredActions(ActionTrigger::Enter) => "run-actions-on-enter",
             ShortcutCommand::ToggleToolbars => "toggle-toolbars",
@@ -141,6 +143,7 @@ impl FromStr for ShortcutCommand {
             "delete-selection" => Ok(ShortcutCommand::DeleteSelection),
             "raise-selection" => Ok(ShortcutCommand::RaiseSelection),
             "lower-selection" => Ok(ShortcutCommand::LowerSelection),
+            "toggle-select-with-any-tool" => Ok(ShortcutCommand::ToggleSelectWithAnyTool),
             "run-actions-on-escape" => {
                 Ok(ShortcutCommand::RunConfiguredActions(ActionTrigger::Escape))
             }
@@ -388,6 +391,7 @@ impl ShortcutRegistry {
         registry.add_key_binding("Delete", SC::DeleteSelection);
         registry.add_key_binding("<Alt>Page_Up", SC::RaiseSelection);
         registry.add_key_binding("<Alt>Page_Down", SC::LowerSelection);
+        registry.add_key_binding("<Shift>v", SC::ToggleSelectWithAnyTool);
         registry.add_key_binding("<Shift>Delete", SC::ClearAll);
         registry.add_key_binding("Escape", SC::RunConfiguredActions(ActionTrigger::Escape));
         registry.add_key_binding("Return", SC::RunConfiguredActions(ActionTrigger::Enter));

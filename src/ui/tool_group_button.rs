@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use crate::tools::{GroupableTool, Tools};
-use crate::ui::toolbars::ToolsAction;
+use crate::ui::toolbars::{ToolbarEvent, ToolsAction};
 use relm4::actions::ActionablePlus;
 use relm4::factory::{DynamicIndex, FactoryComponent};
 use relm4::gtk::prelude::{
@@ -134,6 +134,9 @@ pub fn add_menu_indicator(
 pub struct ToolGroupInit {
     pub group: Vec<GroupableTool>,
     pub initial_tool: Tools,
+    pub select_with_any_tool: bool,
+    /// only set for the pointer, whose button shows the state
+    pub select_with_any_tool_hint: Option<String>,
 }
 
 pub struct ToolGroupWidgets {
@@ -147,6 +150,8 @@ pub struct ToolGroupButton {
     editing: bool,
     is_active: bool,
     popover: Popover,
+    select_with_any_tool: bool,
+    select_with_any_tool_hint: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -154,6 +159,7 @@ pub enum ToolGroupButtonInput {
     OpenPopover,
     SelectedToolChanged(Tools),
     SetEditing(bool),
+    SetSelectWithAnyTool(bool),
 }
 
 impl ToolGroupButton {
@@ -161,13 +167,27 @@ impl ToolGroupButton {
         if self.current < self.group.len()
             && let g = &self.group[self.current]
         {
-            widgets.button.set_icon_name(&g.icon_name);
+            // filled if only the pointer selects annotations
+            let only_pointer_selects =
+                self.select_with_any_tool_hint.is_some() && !self.select_with_any_tool;
+            widgets.button.set_icon_name(if only_pointer_selects {
+                "cursor-filled"
+            } else {
+                &g.icon_name
+            });
             if let Some(tt) = &g.tooltip {
                 let tooltip = if self.has_extra() {
                     format!(
                         "{}\n\n{}",
                         tt, "click long or click the triangle or right-click for more tools"
                     )
+                } else if let Some(hint) = &self.select_with_any_tool_hint {
+                    let state = if self.select_with_any_tool {
+                        "annotations are selected with any tool"
+                    } else {
+                        "annotations are only selected with the pointer"
+                    };
+                    format!("{tt}\n\n{state}\n{hint} or right-click")
                 } else {
                     tt.clone()
                 };
@@ -193,7 +213,7 @@ impl ToolGroupButton {
 impl FactoryComponent for ToolGroupButton {
     type Init = ToolGroupInit;
     type Input = ToolGroupButtonInput;
-    type Output = ();
+    type Output = ToolbarEvent;
     type CommandOutput = ();
     type Root = relm4::gtk::Overlay;
     type Widgets = ToolGroupWidgets;
@@ -215,6 +235,8 @@ impl FactoryComponent for ToolGroupButton {
             editing: false,
             is_active,
             popover: relm4::gtk::Popover::builder().autohide(false).build(),
+            select_with_any_tool: init.select_with_any_tool,
+            select_with_any_tool_hint: init.select_with_any_tool_hint,
         }
     }
 
@@ -269,6 +291,12 @@ impl FactoryComponent for ToolGroupButton {
             self.popover.set_child(Some(&rows));
             self.popover.set_position(relm4::gtk::PositionType::Bottom);
             self.popover.set_parent(&root);
+        } else if self.select_with_any_tool_hint.is_some() {
+            let right_click_controller = relm4::gtk::GestureClick::builder().button(3).build();
+            right_click_controller.connect_released(move |_, _, _, _| {
+                sender.output(ToolbarEvent::ToggleSelectWithAnyTool).ok();
+            });
+            root.add_controller(right_click_controller);
         }
 
         let widgets = ToolGroupWidgets { button };
@@ -305,11 +333,14 @@ impl FactoryComponent for ToolGroupButton {
                     self.editing = editing;
                 }
             }
+            ToolGroupButtonInput::SetSelectWithAnyTool(enabled) => {
+                self.select_with_any_tool = enabled;
+            }
         }
     }
 
     fn update_view(&self, widgets: &mut Self::Widgets, _sender: FactorySender<Self>) {
-        if self.has_extra() {
+        if self.has_extra() || self.select_with_any_tool_hint.is_some() {
             self.update_active_tool(widgets);
         }
         self.update_editing(widgets);

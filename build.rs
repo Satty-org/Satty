@@ -53,6 +53,7 @@ fn main() -> Result<(), io::Error> {
             "brush-fill",
             "color-regular",
             "cursor-regular",
+            "cursor-filled",
             "number-circle-1-regular",
             "drop-regular",
             "highlight-regular",

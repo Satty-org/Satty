@@ -81,6 +81,7 @@ pub enum ToolbarEvent {
     CopyClipboard,
     ToggleFill,
     ToggleRoundCaps,
+    ToggleSelectWithAnyTool,
     ClearAll,
     SaveFileAs,
     ScaleFitToWindow,
@@ -93,6 +94,7 @@ pub enum ToolsToolbarInput {
     ToggleVisibility,
     SwitchSelectedTool(Tools),
     SetToolEditing(bool),
+    SetSelectWithAnyTool(bool),
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -336,6 +338,10 @@ impl SimpleComponent for ToolsToolbar {
                 self.tool_buttons
                     .broadcast(ToolGroupButtonInput::SetEditing(editing));
             }
+            ToolsToolbarInput::SetSelectWithAnyTool(enabled) => {
+                self.tool_buttons
+                    .broadcast(ToolGroupButtonInput::SetSelectWithAnyTool(enabled));
+            }
         }
     }
 
@@ -499,7 +505,7 @@ impl SimpleComponent for ToolsToolbar {
         let initial_tool = APP_CONFIG.read().initial_tool();
         let mut tool_buttons = FactoryVecDeque::<ToolGroupButton>::builder()
             .launch(relm4::gtk::Box::default())
-            .detach();
+            .forward(sender.output_sender(), |event| event);
 
         let mut guard = tool_buttons.guard();
         for mut tg in tools {
@@ -508,9 +514,15 @@ impl SimpleComponent for ToolsToolbar {
                 g.tooltip = Some(get_hint(&shortcut_registry, command));
                 g.shortcut = shortcut_registry.get_binding_for_command(command);
             }
+            let select_with_any_tool_hint = tg
+                .iter()
+                .any(|g| g.tool == Tools::Pointer)
+                .then(|| get_hint(&shortcut_registry, ShortcutCommand::ToggleSelectWithAnyTool));
             let init = ToolGroupInit {
                 group: tg,
                 initial_tool,
+                select_with_any_tool: APP_CONFIG.read().select_with_any_tool(),
+                select_with_any_tool_hint,
             };
             guard.push_back(init);
         }

@@ -63,6 +63,7 @@ pub enum AppInput {
     LineDimensionsUpdate(Vec2D),
     ToolEditingChanged(bool),
     ShowToast(String),
+    SelectWithAnyToolChanged(bool),
 }
 
 #[derive(Debug)]
@@ -363,6 +364,11 @@ impl Component for App {
             AppInput::ShowToast(msg) => {
                 self.toast_overlay.add_toast(adw::Toast::new(&msg));
             }
+            AppInput::SelectWithAnyToolChanged(enabled) => {
+                self.tools_toolbar
+                    .sender()
+                    .emit(ToolsToolbarInput::SetSelectWithAnyTool(enabled));
+            }
         }
     }
 
@@ -415,6 +421,9 @@ impl Component for App {
                     }
                     SketchBoardOutput::ToolEditingChanged(editing) => {
                         AppInput::ToolEditingChanged(editing)
+                    }
+                    SketchBoardOutput::SelectWithAnyToolChanged(enabled) => {
+                        AppInput::SelectWithAnyToolChanged(enabled)
                     }
                 });
 
