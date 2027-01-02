@@ -7,7 +7,7 @@ icon: lucide/toy-brick
 You can bind a key to the following command:
 
 ```sh
-grim -g "$(slurp -o -r -c '#ff0000ff')" -t ppm - | satty --filename - --fullscreen --output-filename ~/Pictures/Screenshots/satty-%Y%m%d-%H:%M:%S.png
+sh -c 'geometry=$(slurp -o -r -c "#ff0000ff") && [ -n "$geometry" ] && grim -g "$geometry" -t ppm - | satty --filename - --fullscreen --output-filename ~/Pictures/Screenshots/satty-%Y%m%d-%H:%M:%S.png'
 ```
 
 #### Hyprland
@@ -18,7 +18,7 @@ The following Hyprland binding will use slurp and grim to make the screenshot, c
 hl.bind(
     "Print",
     hl.dsp.exec_cmd(
-        'bash -c "grim -g \\"$(slurp -o -c \'#ff0000ff\')\\" - | tee >(wl-copy --type image/png) | satty -f - --output-filename ~/Pictures/screenshot-%Y-%m-%d_%H-%M-%S.png"'
+        'bash -c \'geometry=$(slurp -o -c "#ff0000ff") && [ -n "$geometry" ] && grim -g "$geometry" - | tee >(wl-copy --type image/png) | satty -f - --output-filename ~/Pictures/screenshot-%Y-%m-%d_%H-%M-%S.png\''
     ),
     { description = "Satty Screenshot" }
 )
@@ -59,7 +59,7 @@ It needs `grim` and `slurp`.
 set $satty satty -f - --initial-tool=arrow --copy-command=wl-copy --actions-on-escape="save-to-clipboard,exit" --brush-smooth-history-size=5 --disable-notifications
 set $printscreen_mode 'printscreen (r:region, f:full, w:window)'
 mode $printscreen_mode {
-    bindsym r exec swaymsg 'mode "default"' && grim -t ppm -g "$(slurp -d)" - | $satty
+    bindsym r exec swaymsg 'mode "default"' && geometry=$(slurp -d) && [ -n "$$geometry" ] && grim -t ppm -g "$$geometry" - | $satty
     bindsym f exec swaymsg 'mode "default"' && grim -t ppm - | $satty
     bindsym w exec swaymsg 'mode "default"' && swaymsg -t get_tree | jq -r '.. | select(.focused?) | .rect | "\(.x),\(.y) \(.width)x\(.height)"' | grim -t ppm -g - - | $satty
 
